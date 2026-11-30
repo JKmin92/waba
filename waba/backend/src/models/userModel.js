@@ -207,7 +207,7 @@ export const getUserProfile = async (userId) => {
         SELECT 
             u.id, u.email, u.nickname, u.profile_image_url, u.bio,
             u.role, u.mentor_badge, u.vet_license_info, u.is_multi_species,
-            u.auto_journal_enabled,
+            u.auto_journal_enabled, u.notification_enabled,
             u.reward_points, u.first_pet_reward_claimed, u.status, u.created_at,
             (SELECT COUNT(*) FROM posts WHERE user_id = u.id AND status = 'PUBLISHED') AS post_count,
             (SELECT COUNT(*) FROM post_interactions WHERE user_id = u.id AND interaction_type = 'BOOKMARK') AS bookmark_count,
@@ -242,6 +242,7 @@ export const getUserProfile = async (userId) => {
     return {
         ...rows[0],
         auto_journal_enabled: Boolean(rows[0].auto_journal_enabled),
+        notification_enabled: rows[0].notification_enabled === undefined ? true : Boolean(rows[0].notification_enabled),
         has_local_password: hasLocalPassword,
         identities,
         primary_provider: primaryProvider,
@@ -264,6 +265,23 @@ export const getAutoJournalSetting = async (userId) => {
     );
     if (!rows[0]) return false;
     return Boolean(rows[0].auto_journal_enabled);
+};
+
+export const getNotificationSetting = async (userId) => {
+    const [rows] = await db.query(
+        `SELECT notification_enabled FROM users WHERE id = ? LIMIT 1`,
+        [userId]
+    );
+    return rows.length ? Boolean(rows[0].notification_enabled) : true;
+};
+
+export const updateNotificationSetting = async (userId, enabled) => {
+    const val = enabled ? 1 : 0;
+    await db.query(
+        `UPDATE users SET notification_enabled = ?, updated_at = NOW() WHERE id = ?`,
+        [val, userId]
+    );
+    return Boolean(val);
 };
 
 export const updateAutoJournalSetting = async (userId, enabled) => {
@@ -1712,8 +1730,16 @@ export const purgeSingleWithdrawnUser = async (userId) => {
         }
     }
 
-    // 5. 소셜/로컬 인증 정보 삭제
+    // 5. 소셜/로컬 인증 정보 및 알림 삭제
     await db.query(`DELETE FROM user_identities WHERE user_id = ?`, [userId]);
+    try {
+        await db.query(`DELETE FROM notifications WHERE recipient_user_id = ?`, [userId]);
+        await db.query(`DELETE FROM qna_inquiries WHERE user_id = ?`, [userId]);
+        await db.query(`DELETE FROM pet_cards WHERE user_id = ?`, [userId]);
+        await db.query(`DELETE FROM pet_card_eval_logs WHERE user_id = ?`, [userId]);
+    } catch {
+        // ignore
+    }
 
     // 6. 고유 4자리 익명 닉네임 생성
     let anonymizedNickname = `탈퇴회원_${Math.floor(1000 + Math.random() * 9000)}`;

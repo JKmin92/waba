@@ -1,3 +1,5 @@
+import { PetCardItem } from '@/interface/community.interface';
+
 export interface EditorImagePin {
     pin_id: string;
     pin_type: 'INTERNAL_PRODUCT' | 'EXTERNAL_PRODUCT' | 'PET';
@@ -34,7 +36,14 @@ export interface EditorTextBlock {
     format: 'p' | 'h2' | 'h3' | 'quote';
 }
 
-export type EditorBlock = EditorTextBlock | EditorImageBlock;
+export interface EditorPetCardBlock {
+    id: string;
+    type: 'pet_card';
+    card_id: number;
+    card?: PetCardItem;
+}
+
+export type EditorBlock = EditorTextBlock | EditorImageBlock | EditorPetCardBlock;
 
 export interface PostEditorData {
     postId?: string;

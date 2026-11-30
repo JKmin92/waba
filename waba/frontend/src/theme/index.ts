@@ -70,6 +70,19 @@ const customConfig = defineConfig({
     '::-webkit-scrollbar-corner': {
       background: 'var(--waba-scroll-track)',
     },
+    'html[data-theme-reveal]::view-transition-old(root), html[data-theme-reveal]::view-transition-new(root)': {
+      animation: 'none',
+      mixBlendMode: 'normal',
+    },
+    'html[data-theme-reveal]::view-transition-old(root)': {
+      zIndex: 1,
+    },
+    'html[data-theme-reveal]::view-transition-new(root)': {
+      zIndex: 9999,
+    },
+    'html[data-theme-reveal], html[data-theme-reveal] *': {
+      transition: 'none !important',
+    },
     body: {
       bg: 'var(--waba-bg)',
       color: 'var(--waba-ink)',
@@ -124,6 +137,18 @@ const customConfig = defineConfig({
               _hover: { bg: 'var(--waba-surface)' },
             },
           },
+        },
+      },
+      input: {
+        base: {
+          color: 'var(--waba-ink)',
+          _placeholder: { color: 'var(--waba-ink-3)' },
+        },
+      },
+      textarea: {
+        base: {
+          color: 'var(--waba-ink)',
+          _placeholder: { color: 'var(--waba-ink-3)' },
         },
       },
     },

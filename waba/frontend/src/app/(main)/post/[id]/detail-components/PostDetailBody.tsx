@@ -3,12 +3,14 @@
 import React from 'react';
 import {
     Box,
+    Flex,
     HStack,
     Stack,
     Text,
 } from '@chakra-ui/react';
 import { PostDetail as PostDetailType } from '@/interface';
 import PostImagePins from '../PostImagePins';
+import ParallaxPetCard from '../../../common/ParallaxPetCard';
 
 interface PostDetailBodyProps {
     postDetail?: PostDetailType;
@@ -52,6 +54,15 @@ export default function PostDetailBody({
                             onSelectPin={onSelectPin}
                             isSensitive={Boolean(content.is_sensitive || image?.is_sensitive)}
                         />
+                    );
+                }
+                if (content.type === 'pet_card') {
+                    const card = postDetail.attached_cards?.find((c) => Number(c.id) === Number(content.card_id));
+                    if (!card) return null;
+                    return (
+                        <Flex key={`pet-card-${index}-${content.card_id}`} justify="center" my={2}>
+                            <ParallaxPetCard card={card} editable={false} />
+                        </Flex>
                     );
                 }
                 return null;

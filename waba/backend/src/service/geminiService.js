@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import sharp from 'sharp';
 import { GoogleGenAI, Type } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -536,5 +537,253 @@ export const extractPetHealthEvent = async ({
     return {
         has_event: true,
         ...first
+    };
+};
+
+/**
+ * Vision 평가용 이미지 최대 6장을 메모리에서 384px WebP로 리사이즈해 base64로 반환 (원본 파일 미변경)
+ */
+export const readResizedImagesForVision = async (imageUrls = []) => {
+    const results = [];
+    const candidates = Array.isArray(imageUrls) ? imageUrls.slice(0, 6) : [];
+    for (const rawUrl of candidates) {
+        if (!rawUrl || typeof rawUrl !== 'string') continue;
+        const trimmed = rawUrl.trim();
+        if (!trimmed.startsWith('/uploads/') && !trimmed.startsWith('/public/')) continue;
+
+        const relativePath = trimmed.replace(/^\/+/, '').replace(/^public\//, '');
+        const resolvedPath = path.resolve(BACKEND_PUBLIC_DIR, relativePath);
+        if (!resolvedPath.startsWith(BACKEND_PUBLIC_DIR)) continue;
+
+        try {
+            if (!fs.existsSync(resolvedPath) || !fs.statSync(resolvedPath).isFile()) continue;
+            const buf = await sharp(resolvedPath)
+                .rotate()
+                .resize({ width: 384, withoutEnlargement: true, fit: 'inside' })
+                .webp({ quality: 65 })
+                .toBuffer();
+            results.push({
+                mimeType: 'image/webp',
+                data: buf.toString('base64')
+            });
+        } catch {
+            // ignore broken/unreadable image
+        }
+    }
+    return results;
+};
+
+/**
+ * 통합 Decisions API 1회 호출로 건강 수첩 대상 + 포토카드 대상 여부 동시 판별
+ */
+export const decidePostAiTargets = async ({
+    title = '',
+    content = '',
+    pets = [],
+    checkHealth = true,
+    checkCard = false
+} = {}) => {
+    const textTitle = String(title || '').trim();
+    const textContent = normalizeContentText(content);
+    const normalizedPets = Array.isArray(pets) && pets.length > 0
+        ? pets.map((p) => {
+            const sp = p.custom_species || p.species || '';
+            const br = p.breed ? `, ${p.breed}` : '';
+            return `- ${p.name}${sp ? ` (${sp}${br})` : ''}`;
+        }).join('\n')
+        : '';
+
+    const result = {
+        extractHealth: Boolean(checkHealth),
+        extractCard: Boolean(checkCard)
+    };
+
+    if (process.env.ENABLE_DECISIONS_FILTER === 'false') {
+        return result;
+    }
+
+    const decisionInput = [
+        normalizedPets ? `[등록된 반려동물 목록]\n${normalizedPets}` : null,
+        textTitle ? `[게시글 제목] ${textTitle}` : null,
+        textContent ? `[게시글 본문]\n${textContent}` : null
+    ].filter(Boolean).join('\n\n');
+
+    if (!decisionInput) {
+        return { extractHealth: false, extractCard: false };
+    }
+
+    const questions = {};
+    if (checkHealth) {
+        questions.has_health_event = {
+            type: 'noul',
+            instructions: '반려동물 커뮤니티 게시글에 등록된 반려동물의 건강·진료·예방접종·수술·투약·신체 이상 증상·사고/이물질 섭취·체중 변화·위생 케어·완치 등 건강 수첩에 기록할 만한 실제 사건이 포함되어 있는지 판정하세요.'
+        };
+        if (normalizedPets) {
+            questions.is_own_registered_pet = {
+                type: 'noul',
+                instructions: '게시글 속 건강/케어 사건의 실제 당사자가 [등록된 반려동물 목록]에 포함된 작성자 본인의 반려동물인지 판정하세요. 한글 음차/영문 표기 변형도 인정합니다.'
+            };
+        }
+    }
+    if (checkCard) {
+        questions.is_card_worthy_moment = {
+            type: 'noul',
+            instructions: '게시글이 반려동물과의 소중한 추억·일상·나들이·회복·케어 순간을 담은 포토카드 수집 대상인지 판정하세요. 단순 광고·제품 홍보·질문만 있는 글·타인/길동물 글은 false입니다.'
+        };
+    }
+
+    if (Object.keys(questions).length === 0) {
+        return result;
+    }
+
+    const threshold = getDecisionHealthThreshold();
+    try {
+        const decisionAi = getDecisionAiClient();
+        const res = await decisionAi.decisions.create({
+            model: getDecisionModelName(),
+            input: decisionInput,
+            questions
+        });
+
+        if (checkHealth) {
+            const hNoul = res?.answers?.has_health_event?.noul;
+            const oNoul = res?.answers?.is_own_registered_pet?.noul;
+            if (typeof hNoul === 'number' && hNoul < threshold) {
+                result.extractHealth = false;
+            } else if (normalizedPets && typeof oNoul === 'number' && oNoul < threshold) {
+                result.extractHealth = false;
+            }
+        }
+        if (checkCard) {
+            const cNoul = res?.answers?.is_card_worthy_moment?.noul;
+            if (typeof cNoul === 'number' && cNoul < threshold) {
+                result.extractCard = false;
+            }
+        }
+        return result;
+    } catch (err) {
+        console.warn('[Gemini Decisions] 통합 필터 실패, Fail-open 폴백:', err?.message || err);
+        return result;
+    }
+};
+
+const healthAndCardSchema = {
+    type: Type.OBJECT,
+    properties: {
+        events: {
+            type: Type.ARRAY,
+            items: {
+                type: Type.OBJECT,
+                properties: {
+                    pet_names: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    category: { type: Type.STRING, enum: VALID_CATEGORIES },
+                    title: { type: Type.STRING },
+                    notes: { type: Type.STRING },
+                    event_date: { type: Type.STRING },
+                    hospital_name: { type: Type.STRING, nullable: true },
+                    weight_kg: { type: Type.NUMBER, nullable: true }
+                },
+                required: ['pet_names', 'category', 'title', 'notes', 'event_date']
+            }
+        },
+        card: {
+            type: Type.OBJECT,
+            nullable: true,
+            properties: {
+                should_issue: { type: Type.BOOLEAN },
+                best_image_index: { type: Type.INTEGER },
+                score_focus: { type: Type.INTEGER },
+                score_composition: { type: Type.INTEGER },
+                score_cuteness: { type: Type.INTEGER },
+                score_mood: { type: Type.INTEGER },
+                has_graphic_visual: { type: Type.BOOLEAN },
+                detected_species: { type: Type.ARRAY, items: { type: Type.STRING } },
+                matched_pet_name: { type: Type.STRING, nullable: true },
+                card_title: { type: Type.STRING },
+                location_label: { type: Type.STRING },
+                story_summary: { type: Type.STRING },
+                mood_tag: { type: Type.STRING },
+                event_date: { type: Type.STRING }
+            },
+            required: [
+                'should_issue', 'best_image_index', 'score_focus', 'score_composition',
+                'score_cuteness', 'score_mood', 'has_graphic_visual', 'detected_species',
+                'card_title', 'location_label', 'story_summary', 'mood_tag', 'event_date'
+            ]
+        }
+    },
+    required: ['events']
+};
+
+export const extractHealthAndCardFromPost = async ({
+    title = '',
+    content = '',
+    pets = [],
+    todayDate = new Date().toISOString().slice(0, 10),
+    extractHealth = true,
+    extractCard = false,
+    visionImages = []
+} = {}) => {
+    const ai = getAiClient();
+    const model = getModelName();
+    const textTitle = String(title || '').trim();
+    const textContent = normalizeContentText(content);
+
+    const normalizedPets = Array.isArray(pets) && pets.length > 0
+        ? pets.map((p) => {
+            const sp = p.custom_species || p.species || '';
+            const br = p.breed ? `, ${p.breed}` : '';
+            return `- ${p.name}${sp ? ` (${sp}${br})` : ''}`;
+        }).join('\n')
+        : '';
+
+    const systemInstruction = [
+        '당신은 반려동물 커뮤니티 WABA의 통합 AI 어시스턴트입니다.',
+        `기준 날짜(todayDate)는 ${todayDate}입니다.`,
+        extractHealth
+            ? '- [건강 수첩 추출 활성화]: 등록된 본인 반려동물의 건강/진료/접종/수술/투약/증상/체중/위생 케어 이벤트를 최대 4건까지 `events` 배열에 추출하세요. 없으면 `events: []`.'
+            : '- [건강 수첩 추출 비활성화]: `events`는 반드시 빈 배열 `[]`을 반환하세요.',
+        extractCard
+            ? '- [포토카드 평가 활성화]: 첨부된 이미지(0-based index)와 글을 분석해 가장 매력적인 반려동물 사진 1장을 평가하고 `card` 객체를 생성하세요. 각 점수(`score_focus`, `score_composition`, `score_cuteness`, `score_mood`)는 0~25점 정수, 혈흔/상처/수술부위/주사/잔인한 장면이면 `has_graphic_visual: true`, `detected_species`는 `CAT`, `DOG`, `OTHER` 중 감지된 종 배열, `card_title`은 공백 포함 20자 이내 감성 제목, `story_summary`는 뒷면용 따뜻한 1~2문장, `mood_tag`는 짧은 분위기 태그(예: 포근함, 활기참)로 작성하세요.'
+            : '- [포토카드 평가 비활성화]: `card`는 반드시 `null`을 반환하세요.'
+    ].join('\n');
+
+    const userPrompt = [
+        normalizedPets ? `[등록된 반려동물 목록]\n${normalizedPets}` : null,
+        `[기준 날짜] ${todayDate}`,
+        textTitle ? `[게시글 제목] ${textTitle}` : null,
+        textContent ? `[게시글 본문]\n${textContent}` : null
+    ].filter(Boolean).join('\n\n');
+
+    const contents = Array.isArray(visionImages) && visionImages.length > 0
+        ? [userPrompt, ...visionImages.map((img) => ({ inlineData: img }))]
+        : userPrompt;
+
+    const response = await callGeminiWithTimeout(ai, {
+        model,
+        contents,
+        config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: healthAndCardSchema,
+            temperature: 0.2
+        }
+    });
+
+    const parsed = JSON.parse(response.text);
+    const rawEvents = extractHealth && Array.isArray(parsed?.events) ? parsed.events.slice(0, 4) : [];
+    const events = rawEvents.map((ev) => ({
+        pet_names: Array.isArray(ev?.pet_names) ? ev.pet_names.map((n) => String(n || '').trim()).filter(Boolean) : [],
+        category: VALID_CATEGORIES.includes(ev?.category) ? ev.category : 'NOTE',
+        title: String(ev?.title || '').trim().slice(0, 20),
+        notes: String(ev?.notes || '').trim(),
+        event_date: /^\d{4}-\d{2}-\d{2}$/.test(String(ev?.event_date || '')) ? String(ev.event_date) : todayDate,
+        hospital_name: ev?.hospital_name ? String(ev.hospital_name).trim() : null,
+        weight_kg: (ev?.weight_kg !== null && ev?.weight_kg !== undefined && !Number.isNaN(Number(ev.weight_kg))) ? Number(ev.weight_kg) : null
+    })).filter((ev) => ev.title && ev.notes);
+
+    return {
+        events,
+        card: extractCard ? (parsed?.card || null) : null
     };
 };

@@ -3,6 +3,7 @@ import { optionalAuth } from '../middleware/authMiddleware.js';
 import * as userController from '../controller/userController.js';
 import * as analyticsController from '../controller/analyticsController.js';
 import * as marketingController from '../controller/marketingController.js';
+import * as supportController from '../controller/supportController.js';
 
 const router = express.Router();
 
@@ -21,5 +22,6 @@ router.get('/popups/main', marketingController.getPublicMainPopup);
 router.post('/popups/slides/:slideId/click', marketingController.trackPublicPopupSlideClick);
 router.get('/notices', marketingController.getPublicNotices);
 router.get('/notices/:noticeId', marketingController.getPublicNoticeDetail);
+router.get('/faqs', supportController.getPublicFaqs);
 
 export default router;

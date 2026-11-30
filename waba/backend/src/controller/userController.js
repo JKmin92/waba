@@ -90,6 +90,29 @@ export const loginUser = async (req, res, next) => {
     }
 };
 
+export const getNotificationSetting = async (req, res, next) => {
+    try {
+        const userId = req.user?.userId;
+        if (!userId) return res.status(401).json({ success: false, message: '로그인이 필요합니다.' });
+        const notification_enabled = await userService.getNotificationSetting(userId);
+        return res.status(200).json({ success: true, notification_enabled });
+    } catch (e) {
+        next(e);
+    }
+};
+
+export const updateNotificationSetting = async (req, res, next) => {
+    try {
+        const userId = req.user?.userId;
+        if (!userId) return res.status(401).json({ success: false, message: '로그인이 필요합니다.' });
+        const { enabled } = req.body || {};
+        const notification_enabled = await userService.updateNotificationSetting(userId, enabled);
+        return res.status(200).json({ success: true, notification_enabled });
+    } catch (e) {
+        next(e);
+    }
+};
+
 export const withdrawUser = async (req, res, next) => {
     try {
         const userId = req.user?.userId;

@@ -160,12 +160,13 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                     <Dialog.Content
                         maxW="680px"
                         w="full"
-                        bg="rgba(255, 255, 255, 0.96)"
+                        bg="var(--waba-card)"
+                        color="var(--waba-ink)"
                         backdropFilter="blur(24px)"
                         borderRadius={{ base: '20px', md: '28px' }}
                         border="1px solid"
-                        borderColor="rgba(255, 255, 255, 0.9)"
-                        boxShadow="0 25px 60px -15px rgba(26, 26, 30, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.8) inset"
+                        borderColor="var(--waba-line)"
+                        boxShadow="0 25px 60px -15px rgba(0, 0, 0, 0.32)"
                         overflow="hidden"
                     >
                         {/* 1. 검색창 인풋 헤더 */}
@@ -175,9 +176,9 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                             px={{ base: 4, md: 6 }}
                             py={{ base: 3.5, md: 4.5 }}
                             borderBottom="1px solid"
-                            borderColor="#F0F0F4"
+                            borderColor="var(--waba-line)"
                         >
-                            <Box color="waba.purple" flexShrink={0}>
+                            <Box color="var(--waba-purple-text)" flexShrink={0}>
                                 <Search size={22} strokeWidth={2.4} />
                             </Box>
                             <Input
@@ -191,8 +192,8 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                 _focus={{ borderBottom: 'none' }}
                                 fontSize={{ base: '14px', md: '16px' }}
                                 fontWeight="500"
-                                color="waba.charcoal"
-                                _placeholder={{ color: 'waba.faint' }}
+                                color="var(--waba-ink)"
+                                _placeholder={{ color: 'var(--waba-ink-3)' }}
                                 px={0}
                                 h="auto"
                                 py={1}
@@ -209,12 +210,12 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                         w="24px"
                                         h="24px"
                                         borderRadius="full"
-                                        bg="waba.subtle"
-                                        _hover={{ bg: '#E8E8EE' }}
+                                        bg="var(--waba-surface)"
+                                        _hover={{ bg: 'var(--waba-line)' }}
                                         display="flex"
                                         alignItems="center"
                                         justifyContent="center"
-                                        color="waba.muted"
+                                        color="var(--waba-ink-2)"
                                         cursor="pointer"
                                         transition="all 0.15s"
                                     >
@@ -224,8 +225,8 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                 <Box
                                     display={{ base: 'none', md: 'flex' }}
                                     alignItems="center"
-                                    bg="waba.subtle"
-                                    color="waba.muted"
+                                    bg="var(--waba-surface)"
+                                    color="var(--waba-ink-2)"
                                     px={2}
                                     py={1}
                                     borderRadius="md"
@@ -233,14 +234,14 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                     fontWeight="600"
                                     fontFamily="monospace"
                                     border="1px solid"
-                                    borderColor="#E8E8EE"
+                                    borderColor="var(--waba-line)"
                                 >
                                     ESC
                                 </Box>
                                 <Button
                                     size="xs"
-                                    bg="waba.purple"
-                                    color="white"
+                                    bg="#6338A9"
+                                    color="#FFFFFF"
                                     rounded="full"
                                     px={3}
                                     h="28px"
@@ -258,15 +259,15 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                         <Box
                             px={{ base: 4, md: 6 }}
                             py={2.5}
-                            bg="#FAFAFC"
+                            bg="var(--waba-bg)" color="var(--waba-ink)"
                             borderBottom="1px solid"
-                            borderColor="#F0F0F4"
+                            borderColor="var(--waba-line)"
                         >
                             <HStack gap={2} overflowX="auto" py={0.5}>
                                 <Text
                                     fontSize="11px"
                                     fontWeight="700"
-                                    color="waba.muted"
+                                    color="var(--waba-ink-2)"
                                     mr={1}
                                     flexShrink={0}
                                 >
@@ -289,12 +290,12 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                             borderRadius="full"
                                             fontSize="11px"
                                             fontWeight={active ? '700' : '600'}
-                                            bg={active ? 'waba.purple' : 'white'}
-                                            color={active ? 'white' : 'waba.charcoal'}
+                                            bg={active ? '#6338A9' : 'var(--waba-card)'}
+                                            color={active ? '#FFFFFF' : 'var(--waba-ink)'}
                                             border="1px solid"
-                                            borderColor={active ? 'waba.purple' : 'waba.border'}
+                                            borderColor={active ? '#6338A9' : 'var(--waba-line)'}
                                             boxShadow={active ? '0 2px 6px rgba(123, 92, 250, 0.28)' : 'none'}
-                                            _hover={{ opacity: 0.9, bg: active ? 'waba.purple' : 'waba.subtle' }}
+                                            _hover={{ opacity: 0.9, bg: active ? '#522B8F' : 'var(--waba-surface)' }}
                                             transition="all 0.15s"
                                             flexShrink={0}
                                         >
@@ -317,15 +318,15 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                 <Box>
                                     <Flex align="center" justify="space-between" mb={2.5}>
                                         <HStack gap={1.5}>
-                                            <Text fontSize="12px" fontWeight="700" color="waba.charcoal">
+                                            <Text fontSize="12px" fontWeight="700" color="var(--waba-ink)">
                                                 최근 검색어
                                             </Text>
                                             {recentSearches.length > 0 && (
                                                 <Box
                                                     fontSize="10px"
                                                     fontWeight="700"
-                                                    color="waba.purple"
-                                                    bg="#F3EFFF"
+                                                    color="var(--waba-purple-text)"
+                                                    bg="var(--waba-purple-soft)"
                                                     px={1.5}
                                                     py={0.5}
                                                     borderRadius="full"
@@ -340,8 +341,8 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                                 onClick={handleClearAllRecent}
                                                 fontSize="11px"
                                                 fontWeight="600"
-                                                color="waba.faint"
-                                                _hover={{ color: 'waba.muted' }}
+                                                color="var(--waba-ink-3)"
+                                                _hover={{ color: 'var(--waba-ink-2)' }}
                                                 cursor="pointer"
                                             >
                                                 전체 삭제
@@ -350,7 +351,7 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                     </Flex>
 
                                     {recentSearches.length === 0 ? (
-                                        <Text fontSize="12px" color="waba.faint" py={2}>
+                                        <Text fontSize="12px" color="var(--waba-ink-3)" py={2}>
                                             최근 검색한 내역이 없습니다.
                                         </Text>
                                     ) : (
@@ -361,22 +362,22 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                                     as="button"
                                                     onClick={() => handleExecuteSearch(term)}
                                                     gap={1.5}
-                                                    bg="waba.subtle"
-                                                    _hover={{ bg: '#EAEAEF' }}
+                                                    bg="var(--waba-surface)"
+                                                    _hover={{ bg: 'var(--waba-surface)' }}
                                                     px={3}
                                                     py={1.5}
                                                     borderRadius="full"
                                                     cursor="pointer"
                                                     transition="all 0.15s"
                                                 >
-                                                    <Text fontSize="12px" fontWeight="600" color="waba.charcoal">
+                                                    <Text fontSize="12px" fontWeight="600" color="var(--waba-ink)">
                                                         {term}
                                                     </Text>
                                                     <Box
                                                         as="span"
                                                         onClick={(e: React.MouseEvent) => handleRemoveRecent(term, e)}
-                                                        color="waba.faint"
-                                                        _hover={{ color: 'waba.charcoal' }}
+                                                        color="var(--waba-ink-3)"
+                                                        _hover={{ color: 'var(--waba-ink)' }}
                                                         display="inline-flex"
                                                         alignItems="center"
                                                         justifyContent="center"
@@ -390,13 +391,13 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                     )}
                                 </Box>
 
-                                <Box borderBottom="1px solid" borderColor="#F0F0F4" />
+                                <Box borderBottom="1px solid" borderColor="var(--waba-line)" />
 
                                 {/* Section B: 실시간 인기 검색어 */}
                                 <Box>
                                     <Flex align="center" justify="space-between" mb={3}>
                                         <HStack gap={2}>
-                                            <Text fontSize="12px" fontWeight="700" color="waba.charcoal">
+                                            <Text fontSize="12px" fontWeight="700" color="var(--waba-ink)">
                                                 실시간 인기 검색어
                                             </Text>
                                             <HStack
@@ -407,7 +408,7 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                                 py={0.5}
                                                 borderRadius="full"
                                                 border="1px solid"
-                                                borderColor="red.100"
+                                                borderColor="rgba(239, 68, 68, 0.28)"
                                             >
                                                 <Box w="5px" h="5px" borderRadius="full" bg="red.500" />
                                                 <Text fontSize="9px" fontWeight="800">
@@ -415,7 +416,7 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                                 </Text>
                                             </HStack>
                                         </HStack>
-                                        <Text fontSize="11px" fontWeight="500" color="waba.faint">
+                                        <Text fontSize="11px" fontWeight="500" color="var(--waba-ink-3)">
                                             실시간 갱신
                                         </Text>
                                     </Flex>
@@ -437,7 +438,7 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                                 px={2.5}
                                                 py={2}
                                                 borderRadius="xl"
-                                                _hover={{ bg: 'waba.subtle' }}
+                                                _hover={{ bg: 'var(--waba-surface)' }}
                                                 cursor="pointer"
                                                 transition="all 0.15s"
                                                 textAlign="left"
@@ -447,8 +448,8 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                                         w="20px"
                                                         h="20px"
                                                         borderRadius="md"
-                                                        bg={item.rank === 1 ? 'waba.purple' : item.rank <= 3 ? '#F3EFFF' : 'waba.subtle'}
-                                                        color={item.rank === 1 ? 'white' : item.rank <= 3 ? 'waba.purple' : 'waba.muted'}
+                                                        bg={item.rank === 1 ? '#6338A9' : item.rank <= 3 ? 'var(--waba-purple-soft)' : 'var(--waba-surface)'}
+                                                        color={item.rank === 1 ? '#FFFFFF' : item.rank <= 3 ? 'var(--waba-purple-text)' : 'var(--waba-ink-2)'}
                                                         fontSize="11px"
                                                         fontWeight="800"
                                                         display="flex"
@@ -460,7 +461,7 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                                     <Text
                                                         fontSize="12px"
                                                         fontWeight={item.rank <= 3 ? '700' : '600'}
-                                                        color="waba.charcoal"
+                                                        color="var(--waba-ink)"
                                                     >
                                                         {item.keyword}
                                                     </Text>
@@ -469,8 +470,8 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                                 {/* 순위 변동 뱃지 */}
                                                 {item.changeType === 'new' ? (
                                                     <Box
-                                                        bg="#F3EFFF"
-                                                        color="waba.purple"
+                                                        bg="var(--waba-purple-soft)"
+                                                        color="var(--waba-purple-text)"
                                                         fontSize="9px"
                                                         fontWeight="800"
                                                         px={1.5}
@@ -484,7 +485,7 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                                         ▲ {item.changeValue}
                                                     </Text>
                                                 ) : (
-                                                    <Text fontSize="10px" fontWeight="700" color="waba.faint">
+                                                    <Text fontSize="10px" fontWeight="700" color="var(--waba-ink-3)">
                                                         —
                                                     </Text>
                                                 )}
@@ -493,14 +494,14 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                     </Box>
                                 </Box>
 
-                                <Box borderBottom="1px solid" borderColor="#F0F0F4" />
+                                <Box borderBottom="1px solid" borderColor="var(--waba-line)" />
 
                                 {/* Section C: 추천 공간 컬렉션 */}
                                 <Box>
                                     <Text
                                         fontSize="11px"
                                         fontWeight="700"
-                                        color="waba.faint"
+                                        color="var(--waba-ink-3)"
                                         textTransform="uppercase"
                                         letterSpacing="wider"
                                         mb={2}
@@ -518,9 +519,9 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                                 borderRadius="full"
                                                 fontSize="11px"
                                                 fontWeight="600"
-                                                bg={idx === 0 ? '#F3EFFF' : 'waba.subtle'}
-                                                color={idx === 0 ? 'waba.purple' : 'waba.muted'}
-                                                _hover={{ bg: idx === 0 ? '#ECE5FF' : '#EAEAEF' }}
+                                                bg={idx === 0 ? 'var(--waba-purple-soft)' : 'var(--waba-surface)'}
+                                                color={idx === 0 ? 'var(--waba-purple-text)' : 'var(--waba-ink-2)'}
+                                                _hover={{ bg: idx === 0 ? 'var(--waba-purple-soft)' : 'var(--waba-surface)' }}
                                                 transition="all 0.15s"
                                                 cursor="pointer"
                                             >
@@ -536,20 +537,20 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                         <Flex
                             px={{ base: 4, md: 6 }}
                             py={2.5}
-                            bg="#F9F9FB"
+                            bg="var(--waba-surface)"
                             borderTop="1px solid"
-                            borderColor="#F0F0F4"
+                            borderColor="var(--waba-line)"
                             align="center"
                             justify="space-between"
                             fontSize="11px"
-                            color="waba.faint"
+                            color="var(--waba-ink-3)"
                         >
                             <HStack gap={3}>
                                 <HStack gap={1}>
                                     <Box
-                                        bg="white"
+                                        bg="var(--waba-card)"
                                         border="1px solid"
-                                        borderColor="waba.border"
+                                        borderColor="var(--waba-line)"
                                         borderRadius="sm"
                                         px={1}
                                         fontSize="10px"
@@ -561,9 +562,9 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                                 </HStack>
                                 <HStack gap={1} display={{ base: 'none', sm: 'flex' }}>
                                     <Box
-                                        bg="white"
+                                        bg="var(--waba-card)"
                                         border="1px solid"
-                                        borderColor="waba.border"
+                                        borderColor="var(--waba-line)"
                                         borderRadius="sm"
                                         px={1}
                                         fontSize="10px"
@@ -576,7 +577,7 @@ export default function SearchModal({ open, onOpenChange }: SearchModalProps) {
                             </HStack>
                             <HStack gap={1}>
                                 <Sparkles size={12} color="#7B5CFA" />
-                                <Text color="waba.purple" fontWeight="600">
+                                <Text color="var(--waba-purple-text)" fontWeight="600">
                                     스포트라이트 빠른 검색
                                 </Text>
                             </HStack>

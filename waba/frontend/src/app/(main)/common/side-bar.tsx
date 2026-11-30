@@ -9,12 +9,16 @@ import {
     Flex,
     HStack,
     IconButton,
+    Menu,
     Portal,
     Separator,
     Text,
     VStack,
 } from '@chakra-ui/react';
 import {
+    LuChevronDown,
+    LuChevronUp,
+    LuCircleHelp,
     LuHouse,
     LuLogOut,
     LuMegaphone,
@@ -22,8 +26,11 @@ import {
     LuMessageSquare,
     LuMoon,
     LuNotebookPen,
+    LuPanelLeftClose,
+    LuPanelLeftOpen,
     LuPlus,
     LuSearch,
+    LuSettings,
     LuSun,
     LuUser,
 } from 'react-icons/lu';
@@ -31,9 +38,23 @@ import { usePathname, useRouter } from 'next/navigation';
 import { clearAuthSession, getUserInfo, isAuthenticated } from '@/utils/authUtils';
 import axiosInstance from '@/utils/api';
 import SearchModal from './SearchModal';
+import CommandSearchBar from './CommandSearchBar';
+import NotificationBellPopover from './NotificationBellPopover';
+import ThemeSwitchButton from './ThemeSwitchButton';
 import MemberModal from '../member/MemberModal';
 import UserAvatar from './UserAvatar';
 import { toaster } from '@/components/ui/toaster';
+
+type ThemePreference = 'light' | 'dark' | 'system';
+
+const resolveThemePreference = (pref: ThemePreference): 'light' | 'dark' => {
+    if (pref === 'dark') return 'dark';
+    if (pref === 'light') return 'light';
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+        return 'dark';
+    }
+    return 'light';
+};
 
 export default function SideBarShell({ children }: { children: React.ReactNode }) {
     const router = useRouter();
@@ -49,12 +70,46 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
     const [themeMode, setThemeMode] = useState<'light' | 'dark'>('light');
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+    const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+    const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+    const [isSidebarHovered, setIsSidebarHovered] = useState(false);
+
+    const isVisuallyExpanded = !isSidebarCollapsed || isSidebarHovered || moreMenuOpen;
+
+    const toggleSidebar = () => {
+        const next = !isSidebarCollapsed;
+        setIsSidebarCollapsed(next);
+        setIsSidebarHovered(false);
+        if (typeof window !== 'undefined') {
+            localStorage.setItem('waba_sidebar_collapsed', next ? 'true' : 'false');
+        }
+    };
 
     useEffect(() => {
-        const savedTheme = (typeof window !== 'undefined' && localStorage.getItem('waba_theme')) as 'light' | 'dark' | null;
-        const initialTheme = savedTheme === 'dark' ? 'dark' : 'light';
+        const rawSaved = typeof window !== 'undefined' ? localStorage.getItem('waba_theme') : null;
+        const savedPref: ThemePreference =
+            rawSaved === 'dark' || rawSaved === 'light' || rawSaved === 'system' ? rawSaved : 'light';
+        const initialTheme = resolveThemePreference(savedPref);
         setThemeMode(initialTheme);
         document.documentElement.setAttribute('data-theme', initialTheme);
+
+        if (typeof window !== 'undefined' && localStorage.getItem('waba_sidebar_collapsed') === 'true') {
+            setIsSidebarCollapsed(true);
+        }
+
+        const mq = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-color-scheme: dark)') : null;
+        const onSystemThemeChange = (e: MediaQueryListEvent) => {
+            if (localStorage.getItem('waba_theme') === 'system') {
+                const resolved: 'light' | 'dark' = e.matches ? 'dark' : 'light';
+                setThemeMode(resolved);
+                document.documentElement.setAttribute('data-theme', resolved);
+                window.dispatchEvent(
+                    new CustomEvent('waba-theme-change', { detail: { preference: 'system', resolved } })
+                );
+            }
+        };
+        mq?.addEventListener?.('change', onSystemThemeChange);
 
         const syncAuth = async () => {
             const authed = isAuthenticated();
@@ -74,10 +129,25 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
             }
         };
 
+        const onThemeChange = (e: Event) => {
+            const detail = (
+                e as CustomEvent<ThemePreference | { preference?: ThemePreference; resolved?: 'light' | 'dark' }>
+            ).detail;
+            if (!detail) return;
+            const resolved =
+                typeof detail === 'string'
+                    ? resolveThemePreference(detail)
+                    : detail.resolved || resolveThemePreference(detail.preference || 'light');
+            setThemeMode(resolved);
+        };
+
         syncAuth();
         window.addEventListener('auth-change', syncAuth);
+        window.addEventListener('waba-theme-change', onThemeChange);
         return () => {
+            mq?.removeEventListener?.('change', onSystemThemeChange);
             window.removeEventListener('auth-change', syncAuth);
+            window.removeEventListener('waba-theme-change', onThemeChange);
         };
     }, []);
 
@@ -93,6 +163,9 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
         document.documentElement.setAttribute('data-theme', nextTheme);
         if (typeof window !== 'undefined') {
             localStorage.setItem('waba_theme', nextTheme);
+            window.dispatchEvent(
+                new CustomEvent('waba-theme-change', { detail: { preference: nextTheme, resolved: nextTheme } })
+            );
         }
     };
 
@@ -217,15 +290,24 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
                     </IconButton>
                 </HStack>
             ) : (
-                <Box
-                    p={2.5}
+                <Button
+                    w="100%"
+                    size="sm"
+                    variant="outline"
                     borderRadius="14px"
-                    bg="var(--waba-surface)"
-                    border="1px solid"
                     borderColor="var(--waba-line)"
+                    bg="var(--waba-surface)"
+                    color="var(--waba-ink)"
+                    fontSize="13px"
+                    fontWeight="700"
+                    h="40px"
+                    onClick={() => {
+                        setMobileMenuOpen(false);
+                        window.dispatchEvent(new CustomEvent('open-login-modal'));
+                    }}
                 >
-                    <MemberModal />
-                </Box>
+                    로그인
+                </Button>
             )}
         </VStack>
     );
@@ -242,103 +324,261 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
         >
             {/* 1. Desktop / Tablet Landscape Left Sidebar (lg+) */}
             <Box
-                as="aside"
-                display={{ base: 'none', lg: 'flex' }}
-                w="236px"
+                display={{ base: 'none', lg: 'block' }}
+                w={isSidebarCollapsed ? '76px' : '236px'}
                 flexShrink={0}
-                h="100vh"
-                position="sticky"
-                top={0}
-                borderRight="1px solid"
-                borderColor="var(--waba-line)"
-                bg="var(--waba-bg)"
-                px="18px"
-                pt="26px"
-                pb="22px"
-                flexDirection="column"
-                justifyContent="space-between"
-                zIndex={30}
+                transition="width 0.22s cubic-bezier(0.22, 1, 0.36, 1)"
+                position="relative"
+                zIndex={40}
             >
-                <Box>
-                    {/* Logo WABA. */}
-                    <HStack
-                        gap="6px"
-                        px="10px"
-                        cursor="pointer"
-                        onClick={() => handleNavClick('/')}
-                    >
-                        <Text
-                            fontSize="22px"
-                            fontWeight="800"
-                            letterSpacing="-0.04em"
-                            color="var(--waba-ink)"
-                        >
-                            WABA
-                        </Text>
-                        <Box w="7px" h="7px" borderRadius="full" bg="#6338A9" />
-                    </HStack>
+                <Box
+                    as="aside"
+                    position="fixed"
+                    top={0}
+                    left={0}
+                    h="100vh"
+                    w={isVisuallyExpanded ? '236px' : '76px'}
+                    borderRight="1px solid"
+                    borderColor="var(--waba-line)"
+                    bg="var(--waba-bg)"
+                    px="16px"
+                    pt="26px"
+                    pb="22px"
+                    display="flex"
+                    flexDirection="column"
+                    justifyContent="space-between"
+                    overflow="hidden"
+                    boxShadow={isSidebarCollapsed && isVisuallyExpanded ? '12px 0 32px rgba(0, 0, 0, 0.14)' : 'none'}
+                    transition="width 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease"
+                    onMouseEnter={() => {
+                        if (isSidebarCollapsed) setIsSidebarHovered(true);
+                    }}
+                    onMouseLeave={() => setIsSidebarHovered(false)}
+                >
+                    <Box>
+                        {/* Logo WABA. */}
+                        <Flex align="center" justify="space-between" h="32px" gap={2}>
+                            <HStack
+                                gap="4px"
+                                px="10px"
+                                h="32px"
+                                cursor="pointer"
+                                overflow="hidden"
+                                whiteSpace="nowrap"
+                                onClick={() => handleNavClick('/')}
+                            >
+                                <Text
+                                    fontSize="22px"
+                                    fontWeight="800"
+                                    letterSpacing="-0.04em"
+                                    color="var(--waba-ink)"
+                                >
+                                    {isVisuallyExpanded ? 'WABA' : 'W'}
+                                </Text>
+                                <Box w="7px" h="7px" borderRadius="full" bg="#6338A9" flexShrink={0} />
+                            </HStack>
 
-                    {/* 5 Navigation Items */}
-                    <VStack as="nav" align="stretch" gap="4px" mt="26px">
-                        {navItems.map((item) => {
-                            const IconComp = item.icon;
-                            return (
+                            {isVisuallyExpanded && (
+                                <IconButton
+                                    aria-label={isSidebarCollapsed ? '사이드바 고정 펼치기' : '사이드바 접기'}
+                                    title={isSidebarCollapsed ? '사이드바 고정 펼치기' : '사이드바 접기'}
+                                    w="30px"
+                                    h="30px"
+                                    minW="30px"
+                                    borderRadius="9px"
+                                    variant="ghost"
+                                    color="var(--waba-ink-3)"
+                                    flexShrink={0}
+                                    _hover={{
+                                        bg: 'var(--waba-surface)',
+                                        color: 'var(--waba-ink)',
+                                    }}
+                                    onClick={toggleSidebar}
+                                >
+                                    {isSidebarCollapsed ? <LuPanelLeftOpen size={16} /> : <LuPanelLeftClose size={16} />}
+                                </IconButton>
+                            )}
+                        </Flex>
+
+                        {/* 5 Navigation Items */}
+                        <VStack as="nav" align="stretch" gap="4px" mt="26px">
+                            {navItems.map((item) => {
+                                const IconComp = item.icon;
+                                return (
+                                    <HStack
+                                        key={item.key}
+                                        as="button"
+                                        onClick={() => handleNavClick(item.href)}
+                                        px="13px"
+                                        py="11px"
+                                        h="44px"
+                                        borderRadius="13px"
+                                        gap="11px"
+                                        fontSize="14px"
+                                        fontWeight={item.active ? '700' : '600'}
+                                        bg={item.active ? 'var(--waba-purple-soft)' : 'transparent'}
+                                        color={item.active ? 'var(--waba-purple-text)' : '#4E4E58'}
+                                        _hover={{
+                                            bg: item.active ? 'var(--waba-purple-soft)' : 'var(--waba-surface)',
+                                        }}
+                                        transition="all 0.15s ease"
+                                        cursor="pointer"
+                                        textAlign="left"
+                                        overflow="hidden"
+                                        whiteSpace="nowrap"
+                                        title={!isVisuallyExpanded ? item.label : undefined}
+                                    >
+                                        <Box flexShrink={0} display="flex" alignItems="center" justifyContent="center">
+                                            <IconComp size={18} />
+                                        </Box>
+                                        {isVisuallyExpanded && (
+                                            <Text color={item.active ? 'var(--waba-purple-text)' : 'var(--waba-ink-2)'} truncate>
+                                                {item.label}
+                                            </Text>
+                                        )}
+                                    </HStack>
+                                );
+                            })}
+                        </VStack>
+
+                        {/* + 올리기 CTA */}
+                        <Button
+                            w="100%"
+                            mt="18px"
+                            h="44px"
+                            minW={0}
+                            px={isVisuallyExpanded ? 4 : 0}
+                            borderRadius="14px"
+                            bg="#6338A9"
+                            color="#FFFFFF"
+                            fontSize="14px"
+                            fontWeight="700"
+                            boxShadow="0 8px 20px rgba(99, 56, 169, 0.28)"
+                            _hover={{ bg: '#522B8F' }}
+                            onClick={handleUploadClick}
+                            gap="6px"
+                            overflow="hidden"
+                            whiteSpace="nowrap"
+                            title={!isVisuallyExpanded ? '올리기' : undefined}
+                        >
+                            <LuPlus size={16} />
+                            {isVisuallyExpanded && <Text>올리기</Text>}
+                        </Button>
+                    </Box>
+
+                    {/* Bottom: 더보기 메뉴 */}
+                    <Box pt="12px" borderTop="1px solid" borderColor="var(--waba-line)">
+                        <Menu.Root
+                            open={moreMenuOpen}
+                            onOpenChange={(e) => setMoreMenuOpen(e.open)}
+                            positioning={{ placement: 'top-start', sameWidth: true, gutter: 8 }}
+                        >
+                            <Menu.Trigger asChild>
                                 <HStack
-                                    key={item.key}
                                     as="button"
-                                    onClick={() => handleNavClick(item.href)}
-                                    px="12px"
+                                    w="100%"
+                                    px="13px"
                                     py="11px"
+                                    h="44px"
                                     borderRadius="13px"
                                     gap="11px"
                                     fontSize="14px"
-                                    fontWeight={item.active ? '700' : '600'}
-                                    bg={item.active ? 'var(--waba-purple-soft)' : 'transparent'}
-                                    color={item.active ? 'var(--waba-purple-text)' : '#4E4E58'}
+                                    fontWeight={moreMenuOpen ? '700' : '600'}
+                                    bg={moreMenuOpen ? 'var(--waba-purple-soft)' : 'transparent'}
+                                    color={moreMenuOpen ? 'var(--waba-purple-text)' : 'var(--waba-ink-2)'}
                                     _hover={{
-                                        bg: item.active ? 'var(--waba-purple-soft)' : 'var(--waba-surface)',
+                                        bg: moreMenuOpen ? 'var(--waba-purple-soft)' : 'var(--waba-surface)',
                                     }}
                                     transition="all 0.15s ease"
                                     cursor="pointer"
+                                    justifyContent={isVisuallyExpanded ? 'space-between' : 'flex-start'}
                                     textAlign="left"
+                                    overflow="hidden"
+                                    whiteSpace="nowrap"
+                                    title={!isVisuallyExpanded ? '더보기' : undefined}
                                 >
-                                    <IconComp size={18} />
-                                    <Text color={item.active ? 'var(--waba-purple-text)' : 'var(--waba-ink-2)'}>
-                                        {item.label}
-                                    </Text>
+                                    <HStack gap="11px" flexShrink={0}>
+                                        <Box flexShrink={0} display="flex" alignItems="center" justifyContent="center">
+                                            <LuMenu size={18} />
+                                        </Box>
+                                        {isVisuallyExpanded && <Text>더보기</Text>}
+                                    </HStack>
+                                    {isVisuallyExpanded && (moreMenuOpen ? <LuChevronUp size={16} /> : <LuChevronDown size={16} />)}
                                 </HStack>
-                            );
-                        })}
-                    </VStack>
-
-                    {/* + 올리기 CTA */}
-                    <Button
-                        w="100%"
-                        mt="18px"
-                        h="44px"
-                        borderRadius="14px"
-                        bg="#6338A9"
-                        color="#FFFFFF"
-                        fontSize="14px"
-                        fontWeight="700"
-                        boxShadow="0 8px 20px rgba(99, 56, 169, 0.28)"
-                        _hover={{ bg: '#522B8F' }}
-                        onClick={handleUploadClick}
-                        gap="6px"
-                    >
-                        <LuPlus size={16} />
-                        올리기
-                    </Button>
+                            </Menu.Trigger>
+                        <Portal>
+                            <Menu.Positioner zIndex={50}>
+                                <Menu.Content
+                                    borderRadius="16px"
+                                    p={1.5}
+                                    bg="var(--waba-card)"
+                                    border="1px solid"
+                                    borderColor="var(--waba-line)"
+                                    boxShadow="0 12px 32px rgba(0, 0, 0, 0.12)"
+                                >
+                                    <Menu.Item
+                                        value="faq"
+                                        borderRadius="10px"
+                                        px={3}
+                                        py={2.5}
+                                        gap={2.5}
+                                        fontSize="13.5px"
+                                        fontWeight="600"
+                                        color="var(--waba-ink-2)"
+                                        cursor="pointer"
+                                        _hover={{ bg: 'var(--waba-surface)', color: 'var(--waba-ink)' }}
+                                        onClick={() => handleNavClick('/faq')}
+                                    >
+                                        <LuCircleHelp size={16} />
+                                        <Text>FAQ</Text>
+                                    </Menu.Item>
+                                    <Menu.Item
+                                        value="qna"
+                                        borderRadius="10px"
+                                        px={3}
+                                        py={2.5}
+                                        gap={2.5}
+                                        fontSize="13.5px"
+                                        fontWeight="600"
+                                        color="var(--waba-ink-2)"
+                                        cursor="pointer"
+                                        _hover={{ bg: 'var(--waba-surface)', color: 'var(--waba-ink)' }}
+                                        onClick={() => handleNavClick('/qna')}
+                                    >
+                                        <LuMessageSquare size={16} />
+                                        <Text>Q&A</Text>
+                                    </Menu.Item>
+                                    <Box h="1px" bg="var(--waba-line)" my={1} />
+                                    <Menu.Item
+                                        value="settings"
+                                        borderRadius="10px"
+                                        px={3}
+                                        py={2.5}
+                                        gap={2.5}
+                                        fontSize="13.5px"
+                                        fontWeight="600"
+                                        color="var(--waba-ink-2)"
+                                        cursor="pointer"
+                                        _hover={{ bg: 'var(--waba-surface)', color: 'var(--waba-ink)' }}
+                                        onClick={() => handleNavClick('/member/mypage?tab=settings')}
+                                    >
+                                        <LuSettings size={16} />
+                                        <Text>설정</Text>
+                                    </Menu.Item>
+                                </Menu.Content>
+                            </Menu.Positioner>
+                        </Portal>
+                    </Menu.Root>
                 </Box>
-
-                {/* Bottom: User Footer Card */}
-                <UserFooterCard />
+                </Box>
             </Box>
 
-            {/* 2. Mobile & Tablet Portrait Top Bar (base ~ md) */}
-            <Flex
-                as="header"
-                display={{ base: 'flex', lg: 'none' }}
+            {/* Right Content Wrapper */}
+            <Flex direction="column" flex="1" minW={0} w="100%">
+                {/* 2. Mobile & Tablet Portrait Top Bar (base ~ md) */}
+                <Flex
+                    as="header"
+                    display={{ base: 'flex', lg: 'none' }}
                 position="sticky"
                 top={0}
                 zIndex={45}
@@ -370,16 +610,8 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
                     >
                         <LuSearch size={18} />
                     </IconButton>
-                    <IconButton
-                        aria-label="테마 전환"
-                        size="sm"
-                        borderRadius="full"
-                        variant="ghost"
-                        color="var(--waba-ink-2)"
-                        onClick={toggleTheme}
-                    >
-                        {themeMode === 'light' ? <LuMoon size={18} /> : <LuSun size={18} />}
-                    </IconButton>
+                    {isLogin && <NotificationBellPopover compact />}
+                    <ThemeSwitchButton themeMode={themeMode} onToggle={toggleTheme} compact />
                     <Button
                         size="xs"
                         h="32px"
@@ -408,6 +640,138 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
                 </HStack>
             </Flex>
 
+            {/* 2-1. Desktop Global Top Bar (lg+) */}
+            <Box
+                as="header"
+                display={{ base: 'none', lg: 'grid' }}
+                gridTemplateColumns="1fr minmax(260px, 440px) 1fr"
+                alignItems="center"
+                gap={4}
+                position="sticky"
+                top={0}
+                zIndex={25}
+                h="64px"
+                px={{ lg: '28px', xl: '36px' }}
+                bg="var(--waba-bg)"
+                borderBottom="1px solid"
+                borderColor="var(--waba-line)"
+            >
+                {/* 좌측 열: 중앙 검색바 균형용 */}
+                <Box />
+
+                {/* 중앙 열: Command Search Bar (Ctrl + K) */}
+                <CommandSearchBar />
+
+                {/* 우측 열: 알림 + 다크모드 + 프로필 */}
+                <HStack justify="flex-end" gap={2.5}>
+                    {isLogin && <NotificationBellPopover />}
+                    <ThemeSwitchButton themeMode={themeMode} onToggle={toggleTheme} />
+
+                    {isLogin ? (
+                        <Menu.Root
+                            open={profileMenuOpen}
+                            onOpenChange={(e) => setProfileMenuOpen(e.open)}
+                            positioning={{ placement: 'bottom-end', gutter: 8 }}
+                        >
+                            <Menu.Trigger asChild>
+                                <Box
+                                    as="button"
+                                    aria-label="계정 메뉴"
+                                    borderRadius="full"
+                                    p="2px"
+                                    border="1.5px solid"
+                                    borderColor={profileMenuOpen ? '#6338A9' : 'var(--waba-line)'}
+                                    _hover={{ borderColor: '#6338A9' }}
+                                    transition="all 0.15s ease"
+                                    cursor="pointer"
+                                >
+                                    <UserAvatar
+                                        src={userProfile?.profile_image_url}
+                                        alt={userProfile?.nickname || '회원'}
+                                        size="sm"
+                                        fallbackType="user"
+                                    />
+                                </Box>
+                            </Menu.Trigger>
+                            <Portal>
+                                <Menu.Positioner zIndex={50}>
+                                    <Menu.Content
+                                        minW="210px"
+                                        borderRadius="16px"
+                                        p={1.5}
+                                        bg="var(--waba-card)"
+                                        border="1px solid"
+                                        borderColor="var(--waba-line)"
+                                        boxShadow="0 12px 32px rgba(0, 0, 0, 0.14)"
+                                    >
+                                        <Box px={3} py={2}>
+                                            <Text fontSize="13px" fontWeight="700" color="var(--waba-ink)" truncate>
+                                                {userProfile?.nickname || '회원'}
+                                            </Text>
+                                            {userProfile?.email && (
+                                                <Text fontSize="11px" color="var(--waba-ink-3)" truncate>
+                                                    {userProfile.email}
+                                                </Text>
+                                            )}
+                                        </Box>
+                                        <Box h="1px" bg="var(--waba-line)" my={1} />
+                                        <Menu.Item
+                                            value="mypage"
+                                            borderRadius="10px"
+                                            px={3}
+                                            py={2.5}
+                                            gap={2.5}
+                                            fontSize="13.5px"
+                                            fontWeight="600"
+                                            color="var(--waba-ink-2)"
+                                            cursor="pointer"
+                                            _hover={{ bg: 'var(--waba-surface)', color: 'var(--waba-ink)' }}
+                                            onClick={() => handleNavClick('/member/mypage')}
+                                        >
+                                            <LuUser size={16} />
+                                            <Text>마이페이지</Text>
+                                        </Menu.Item>
+                                        <Box h="1px" bg="var(--waba-line)" my={1} />
+                                        <Menu.Item
+                                            value="logout"
+                                            borderRadius="10px"
+                                            px={3}
+                                            py={2.5}
+                                            gap={2.5}
+                                            fontSize="13.5px"
+                                            fontWeight="600"
+                                            color="#EF4444"
+                                            cursor="pointer"
+                                            _hover={{ bg: 'rgba(239, 68, 68, 0.10)', color: '#EF4444' }}
+                                            _highlighted={{ bg: 'rgba(239, 68, 68, 0.10)', color: '#EF4444' }}
+                                            onClick={handleLogout}
+                                        >
+                                            <LuLogOut size={16} />
+                                            <Text>로그아웃</Text>
+                                        </Menu.Item>
+                                    </Menu.Content>
+                                </Menu.Positioner>
+                            </Portal>
+                        </Menu.Root>
+                    ) : (
+                        <Button
+                            size="sm"
+                            h="36px"
+                            px={4}
+                            borderRadius="full"
+                            bg="var(--waba-ink)"
+                            color="var(--waba-bg)"
+                            fontSize="13px"
+                            fontWeight="700"
+                            _hover={{ bg: '#6338A9', color: '#FFFFFF' }}
+                            onClick={() => window.dispatchEvent(new CustomEvent('open-login-modal'))}
+                        >
+                            로그인
+                        </Button>
+                    )}
+                </HStack>
+            </Box>
+
             {/* 3. Main Content Area */}
             <Box
                 as="main"
@@ -419,6 +783,7 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
             >
                 {children}
             </Box>
+            </Flex>
 
             {/* 4. Mobile Fixed Bottom Tab Bar (base only) */}
             <Flex
@@ -501,6 +866,68 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
                                 })}
                             </VStack>
 
+                            <Separator borderColor="var(--waba-line)" mb={3} />
+
+                            <VStack align="stretch" gap={1.5} mb={4}>
+                                <HStack
+                                    as="button"
+                                    onClick={() => {
+                                        setMobileMenuOpen(false);
+                                        handleNavClick('/faq');
+                                    }}
+                                    px="12px"
+                                    py="10px"
+                                    borderRadius="12px"
+                                    gap="10px"
+                                    fontSize="14px"
+                                    fontWeight="600"
+                                    color="var(--waba-ink-2)"
+                                    _hover={{ bg: 'var(--waba-surface)' }}
+                                    textAlign="left"
+                                >
+                                    <LuCircleHelp size={18} />
+                                    <Text>FAQ</Text>
+                                </HStack>
+                                <HStack
+                                    as="button"
+                                    onClick={() => {
+                                        setMobileMenuOpen(false);
+                                        handleNavClick('/qna');
+                                    }}
+                                    px="12px"
+                                    py="10px"
+                                    borderRadius="12px"
+                                    gap="10px"
+                                    fontSize="14px"
+                                    fontWeight="600"
+                                    color="var(--waba-ink-2)"
+                                    _hover={{ bg: 'var(--waba-surface)' }}
+                                    textAlign="left"
+                                >
+                                    <LuMessageSquare size={18} />
+                                    <Text>Q&A</Text>
+                                </HStack>
+                                <HStack
+                                    as="button"
+                                    onClick={() => {
+                                        setMobileMenuOpen(false);
+                                        handleNavClick('/member/mypage?tab=settings');
+                                    }}
+                                    px="12px"
+                                    py="10px"
+                                    borderRadius="12px"
+                                    gap="10px"
+                                    fontSize="14px"
+                                    fontWeight="600"
+                                    color="var(--waba-ink-2)"
+                                    _hover={{ bg: 'var(--waba-surface)' }}
+                                    textAlign="left"
+                                >
+                                    <LuSettings size={18} />
+                                    <Text>설정</Text>
+                                </HStack>
+                            </VStack>
+
                             <Separator borderColor="var(--waba-line)" mb={4} />
                             <UserFooterCard />
                         </Dialog.Content>
@@ -508,8 +935,9 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
                 </Portal>
             </Dialog.Root>
 
-            {/* 6. Search Modal */}
+            {/* 6. Search Modal & Global Member Modal */}
             <SearchModal open={isSearchOpen} onOpenChange={setIsSearchOpen} />
+            <MemberModal showTrigger={false} />
         </Flex>
     );
 }

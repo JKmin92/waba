@@ -1,5 +1,6 @@
 import db from '../../config/db.js';
 import * as userModel from './userModel.js';
+import { createNotificationSafe } from './notificationModel.js';
 
 const VALID_STATUSES = ['ACTIVE', 'CURED', 'COMPLETED'];
 
@@ -356,6 +357,22 @@ export const toggleNotebookScrap = async (idOrCode, userId) => {
         [journeyId]
     );
 
+    if (isScrapped && journey.user_id) {
+        const [[actor]] = await db.query(`SELECT nickname FROM users WHERE id = ? LIMIT 1`, [userId]);
+        const actorName = actor?.nickname || '집사';
+        await createNotificationSafe({
+            recipientUserId: journey.user_id,
+            actorUserId: userId,
+            type: 'NOTEBOOK_SCRAP',
+            title: `${actorName}님이 내 케어 수첩을 스크랩했어요`,
+            targetTitle: journey.title || null,
+            linkUrl: `/notebook/${journey.share_slug || journeyId}`,
+            referenceType: 'NOTEBOOK',
+            referenceId: journeyId,
+            deduplicateWindowHours: 24
+        });
+    }
+
     return {
         is_scrapped: isScrapped,
         scrap_count: Number(cntRows[0]?.cnt || 0)
@@ -421,6 +438,22 @@ export const createNotebookComment = async (idOrCode, userId, content) => {
         `INSERT INTO pet_journey_comments (journey_id, user_id, content) VALUES (?, ?, ?)`,
         [journeyId, userId, trimmed]
     );
+
+    if (journey.user_id) {
+        const [[actor]] = await db.query(`SELECT nickname FROM users WHERE id = ? LIMIT 1`, [userId]);
+        const actorName = actor?.nickname || '집사';
+        await createNotificationSafe({
+            recipientUserId: journey.user_id,
+            actorUserId: userId,
+            type: 'NOTEBOOK_COMMENT',
+            title: `${actorName}님이 내 케어 수첩에 댓글을 남겼어요`,
+            body: trimmed.slice(0, 120),
+            targetTitle: journey.title || null,
+            linkUrl: `/notebook/${journey.share_slug || journeyId}`,
+            referenceType: 'NOTEBOOK',
+            referenceId: journeyId
+        });
+    }
 
     const [rows] = await db.query(
         `SELECT pjc.id, pjc.journey_id, pjc.user_id, pjc.content, pjc.created_at, pjc.updated_at,

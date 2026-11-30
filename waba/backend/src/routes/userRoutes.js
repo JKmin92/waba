@@ -46,6 +46,10 @@ router.post('/ai/extract-health-event', verifyToken, userController.extractHealt
 router.get('/settings/auto-journal', verifyToken, userController.getAutoJournalSetting);
 router.patch('/settings/auto-journal', verifyToken, userController.updateAutoJournalSetting);
 
+// 사용자 전체 알림 수신 전역 설정(ON/OFF)
+router.get('/settings/notifications', verifyToken, userController.getNotificationSetting);
+router.patch('/settings/notifications', verifyToken, userController.updateNotificationSetting);
+
 router.get('/profile', verifyToken, userController.getUserProfile);
 router.put('/profile', verifyToken, uploadProfileImage, userController.updateUserProfile);
 

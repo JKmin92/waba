@@ -1,6 +1,14 @@
 import * as postModel from '../models/postModel.js';
 import * as userModel from '../models/userModel.js';
-import { extractPetHealthEvents } from './geminiService.js';
+import * as petCardModel from '../models/petCardModel.js';
+import { isTextHardBlockedForCard } from './petCardService.js';
+import { createNotificationSafe } from '../models/notificationModel.js';
+import {
+    extractPetHealthEvents,
+    decidePostAiTargets,
+    readResizedImagesForVision,
+    extractHealthAndCardFromPost
+} from './geminiService.js';
 
 export const getEditablePost = async (userId, postId) => {
     return await postModel.getEditablePost(userId, postId);
@@ -102,21 +110,126 @@ const tryAutoJournalForPost = async (userId, {
         const todayDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
         const aiTimeoutMs = Number(process.env.AUTO_JOURNAL_TIMEOUT_MS) || 25000;
 
+        // Stage 1 (0원): 포토카드 후보 이미지 & 일일 쿼터 확인
+        let candidateImageUrls = [];
+        let canEvaluateCard = false;
+        let quota = { normalCount: 0, specialCount: 0, totalCount: 0, evalCount: 0 };
+
+        if (!isPostUpdate && postId) {
+            const [imgRows] = await postModel.getPostImagesForCard?.(postId).catch(() => [[]]) || [[]];
+            if (Array.isArray(imgRows)) {
+                candidateImageUrls = imgRows
+                    .filter((img) => !img.is_sensitive && img.image_url)
+                    .map((img) => img.image_url);
+            }
+            if (candidateImageUrls.length > 0 && !isTextHardBlockedForCard(title, typeof content === 'string' ? content : JSON.stringify(content || ''))) {
+                quota = await petCardModel.getTodayCardQuota(userId, todayDate);
+                if (quota.evalCount < 3 && quota.totalCount < 3) {
+                    canEvaluateCard = true;
+                }
+            }
+        }
+
+        const targets = await decidePostAiTargets({
+            title,
+            content,
+            pets: userPets,
+            checkHealth: true,
+            checkCard: canEvaluateCard
+        });
+
+        if (!targets.extractHealth && !targets.extractCard) {
+            return { attempted: true, created: false, updated: false, reason: 'NO_HEALTH_OR_CARD_TARGET', pet_card: null };
+        }
+
+        let visionImages = [];
+        if (targets.extractCard && candidateImageUrls.length > 0) {
+            visionImages = await readResizedImagesForVision(candidateImageUrls);
+            if (visionImages.length > 0) {
+                await petCardModel.logCardEvaluation(userId, todayDate);
+            } else {
+                targets.extractCard = false;
+            }
+        }
+
         const extracted = await Promise.race([
-            extractPetHealthEvents({
+            extractHealthAndCardFromPost({
                 title,
                 content,
                 pets: userPets,
-                todayDate
+                todayDate,
+                extractHealth: targets.extractHealth,
+                extractCard: targets.extractCard,
+                visionImages
             }),
             new Promise((_, reject) =>
                 setTimeout(() => reject(new Error('AUTO_JOURNAL_TIMEOUT')), aiTimeoutMs)
             )
         ]);
 
+        // 포토카드 발급 처리
+        let issuedCard = null;
+        const card = extracted?.card;
+        if (targets.extractCard && card && card.should_issue && !card.has_graphic_visual) {
+            const totalScore =
+                Math.min(25, Math.max(0, Number(card.score_focus || 0))) +
+                Math.min(25, Math.max(0, Number(card.score_composition || 0))) +
+                Math.min(25, Math.max(0, Number(card.score_cuteness || 0))) +
+                Math.min(25, Math.max(0, Number(card.score_mood || 0)));
+
+            const qualifies = quota.totalCount === 0 ? totalScore >= 70 : totalScore >= 92;
+            if (qualifies) {
+                const matchedPet = card.matched_pet_name
+                    ? userPets.find((p) => String(p.name || '').trim().toLowerCase() === String(card.matched_pet_name).trim().toLowerCase())
+                    : null;
+                const targetPet = matchedPet || userPets.find((p) => p.id === fallbackPetId) || userPets[0];
+                const detectedSpecies = Array.isArray(card.detected_species)
+                    ? card.detected_species.map((s) => String(s || '').toUpperCase())
+                    : [];
+                const petSpecies = String(targetPet?.species || 'OTHER').toUpperCase();
+                const speciesOk = detectedSpecies.length === 0 || detectedSpecies.includes(petSpecies) || (petSpecies !== 'CAT' && petSpecies !== 'DOG' && detectedSpecies.includes('OTHER'));
+
+                if (targetPet && speciesOk) {
+                    const imgIdx = Math.min(candidateImageUrls.length - 1, Math.max(0, Number(card.best_image_index || 0)));
+                    const grade = totalScore >= 92 ? 'SPECIAL' : 'NORMAL';
+                    const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(String(card.event_date || '')) ? String(card.event_date) : todayDate;
+
+                    try {
+                        issuedCard = await petCardModel.createPetCard({
+                            user_id: userId,
+                            pet_id: targetPet.id,
+                            post_id: postId,
+                            image_url: candidateImageUrls[imgIdx],
+                            title: card.card_title || title || '소중한 순간',
+                            location_label: card.location_label || '',
+                            story_summary: card.story_summary || '',
+                            mood_tag: card.mood_tag || null,
+                            event_date: safeDate,
+                            grade,
+                            art_score: totalScore
+                        });
+
+                        await createNotificationSafe({
+                            recipientUserId: userId,
+                            actorUserId: null,
+                            type: 'SYSTEM',
+                            title: `${grade === 'SPECIAL' ? '✨ 스페셜 ' : ''}포토카드 #${issuedCard.card_number}가 발급되었어요!`,
+                            body: issuedCard.title,
+                            targetTitle: targetPet.name,
+                            linkUrl: '/member/mypage?tab=cards',
+                            referenceType: 'PET_CARD',
+                            referenceId: String(issuedCard.id)
+                        });
+                    } catch (cardErr) {
+                        console.warn('⚠️ [PetCard] 카드 저장 실패:', cardErr.message);
+                    }
+                }
+            }
+        }
+
         const events = Array.isArray(extracted?.events) ? extracted.events : [];
         if (events.length === 0) {
-            return { attempted: true, created: false, updated: false, reason: 'NO_HEALTH_EVENT_DETECTED' };
+            return { attempted: true, created: false, updated: false, reason: 'NO_HEALTH_EVENT_DETECTED', pet_card: issuedCard };
         }
 
         const resolveEventPetIds = (ev) => {
@@ -198,7 +311,8 @@ const tryAutoJournalForPost = async (userId, {
                 created_count: createdHistories.length,
                 updated_count: updatedHistories.length,
                 histories: allHistories,
-                history: allHistories[0] || null
+                history: allHistories[0] || null,
+                pet_card: issuedCard
             };
         }
 
@@ -229,7 +343,8 @@ const tryAutoJournalForPost = async (userId, {
             updated: false,
             created_count: createdHistories.length,
             histories: createdHistories,
-            history: createdHistories[0] || null
+            history: createdHistories[0] || null,
+            pet_card: issuedCard
         };
     } catch (err) {
         console.warn('⚠️ Auto-Journal failed safely without blocking post creation:', err?.message || err);
@@ -258,7 +373,8 @@ export const createPost = async (userId, data) => {
         });
         return {
             ...result,
-            auto_journal_result: autoJournalResult
+            auto_journal_result: autoJournalResult,
+            pet_card: autoJournalResult?.pet_card || null
         };
     }
 

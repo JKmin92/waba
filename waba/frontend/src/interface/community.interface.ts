@@ -33,10 +33,40 @@ export interface Board {
   created_at: string;
 }
 
+export interface PetCardItem {
+  id: number;
+  card_number: string;
+  user_id: string;
+  pet_id: string;
+  post_id: string;
+  image_url: string;
+  title: string;
+  location_label: string;
+  story_summary: string;
+  mood_tag?: string | null;
+  event_date: string;
+  grade: 'NORMAL' | 'SPECIAL';
+  art_score: number;
+  created_at: string;
+  pet?: {
+    id: string;
+    name: string;
+    species: string;
+    breed?: string | null;
+    current_avatar_url?: string | null;
+  } | null;
+  owner?: {
+    id: string;
+    nickname: string;
+    profile_image_url?: string | null;
+  } | null;
+}
+
 /** 블록 에디터 본문 요소 타입 (글 또는 이미지 ID 참조) */
 export type PostContentBlock =
   | { type: 'text'; content: string }
-  | { type: 'image'; image_id: number; is_sensitive?: boolean | number };
+  | { type: 'image'; image_id: number; is_sensitive?: boolean | number }
+  | { type: 'pet_card'; card_id: number };
 
 /** 2. 게시글 기본 테이블 (posts 테이블) */
 export interface Post {
@@ -237,4 +267,7 @@ export interface PostDetail {
   is_liked?: boolean;
   is_bookmarked?: boolean;
   thumbnail_is_sensitive?: boolean | number;
+
+  /** 10) 본문에 첨부된 반려동물 포토카드 목록 */
+  attached_cards?: PetCardItem[];
 }

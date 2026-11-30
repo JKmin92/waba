@@ -129,16 +129,20 @@ export default function NotebookListHeader({
                 justify="space-between"
                 borderBottom="1px solid"
                 borderColor="var(--waba-line)"
-                pb={{ base: 2, sm: '12px' }}
+                pb={0}
                 gap={2}
                 minW={0}
             >
                 <HStack
                     gap={{ base: 4, md: '24px' }}
                     overflowX="auto"
+                    overflowY="hidden"
                     whiteSpace="nowrap"
-                    pb={{ base: 1, sm: 0 }}
-                    css={{ '&::-webkit-scrollbar': { display: 'none' } }}
+                    css={{
+                        scrollbarWidth: 'none',
+                        msOverflowStyle: 'none',
+                        '&::-webkit-scrollbar': { display: 'none' },
+                    }}
                 >
                     {[
                         { key: 'ALL' as const, label: '전체 공유 수첩' },
@@ -156,7 +160,6 @@ export default function NotebookListHeader({
                                 fontWeight={isActive ? '800' : '600'}
                                 color={isActive ? 'var(--waba-ink)' : 'var(--waba-ink-3)'}
                                 pb={{ base: '8px', sm: '12px' }}
-                                mb={{ base: '-9px', sm: '-13px' }}
                                 cursor="pointer"
                                 flexShrink={0}
                                 _hover={{ color: 'var(--waba-ink)' }}
@@ -178,7 +181,7 @@ export default function NotebookListHeader({
                     })}
                 </HStack>
 
-                <Text fontSize="12px" color="var(--waba-ink-3)" fontWeight="600" flexShrink={0}>
+                <Text fontSize="12px" color="var(--waba-ink-3)" fontWeight="600" flexShrink={0} pb={{ base: '8px', sm: '12px' }}>
                     총 {totalCount.toLocaleString()}개의 공유 수첩
                 </Text>
             </Flex>

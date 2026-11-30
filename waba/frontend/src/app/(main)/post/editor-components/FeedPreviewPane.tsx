@@ -23,6 +23,7 @@ import {
     Sparkles,
 } from 'lucide-react';
 import { EditorBlock, EditorImagePin } from './types';
+import ParallaxPetCard from '../../common/ParallaxPetCard';
 
 interface FeedPreviewPaneProps {
     boardId: string;
@@ -80,7 +81,7 @@ export function FeedPreviewPane({
                     </Text>
                 </Flex>
 
-                <Box rounded="20px" border="1px solid" borderColor="var(--waba-line)" overflow="hidden" bg="#FAFAFC">
+                <Box rounded="20px" border="1px solid" borderColor="var(--waba-line)" overflow="hidden" bg="var(--waba-surface)">
                     {/* Thumbnail Container */}
                     <Box
                         position="relative"
@@ -232,7 +233,7 @@ export function FeedPreviewPane({
                                             <Text
                                                 fontSize="11px"
                                                 fontWeight="700"
-                                                color={pin.is_official ? '#6338A9' : 'var(--waba-ink-3)'}
+                                                color={pin.is_official ? 'var(--waba-purple-text)' : 'var(--waba-ink-3)'}
                                                 flexShrink={0}
                                             >
                                                 {pin.is_official ? '5% 적립' : '제휴 링크'}
@@ -275,7 +276,7 @@ export function FeedPreviewPane({
                     </Box>
                 </Flex>
 
-                <Box bg="purple.50/40" p={4} rounded="18px" border="1px solid" borderColor="purple.100" mb={4}>
+                <Box bg="var(--waba-purple-soft)" p={4} rounded="18px" border="1px solid" borderColor="var(--waba-purple-border)" mb={4}>
                     <Text fontSize="12px" color="var(--waba-ink-3)" mb={1}>
                         현재 예상 적립 포인트
                     </Text>
@@ -315,7 +316,7 @@ export function FeedPreviewPane({
                 <Box p={3} bg="var(--waba-surface)" rounded="14px" display="flex" gap={2.5} alignItems="center">
                     <Sparkles size={16} color="#6338A9" />
                     <Text fontSize="12px" color="var(--waba-ink-3)" lineHeight="1.4">
-                        공식 룩북 승격 시 <strong style={{ color: '#141416' }}>+10,000P</strong> 및 앰버서더 배지가 지급됩니다.
+                        공식 룩북 승격 시 <strong style={{ color: 'var(--waba-ink)' }}>+10,000P</strong> 및 앰버서더 배지가 지급됩니다.
                     </Text>
                 </Box>
             </Box>
@@ -408,11 +409,11 @@ export function FullPreviewModal({
             <Portal>
                 <Dialog.Backdrop backdropFilter="blur(12px)" bg="blackAlpha.600" />
                 <Dialog.Positioner>
-                    <Dialog.Content rounded="28px" maxW="900px" maxH="90vh" overflowY="auto" p={8} bg="var(--waba-card)">
+                    <Dialog.Content rounded="28px" maxW="900px" maxH="90vh" overflowY="auto" p={8} bg="var(--waba-card)" color="var(--waba-ink)" border="1px solid" borderColor="var(--waba-line)">
                         <Flex justify="space-between" align="center" mb={6}>
                             <HStack gap={2}>
                                 <Eye size={18} color="#6338A9" />
-                                <Heading fontSize="18px" fontWeight="800">
+                                <Heading fontSize="18px" fontWeight="800" color="var(--waba-ink)">
                                     에디토리얼 미리보기
                                 </Heading>
                             </HStack>
@@ -449,6 +450,13 @@ export function FullPreviewModal({
                                                 </Text>
                                             )}
                                         </Box>
+                                    );
+                                }
+                                if (b.type === 'pet_card' && b.card) {
+                                    return (
+                                        <Flex key={`prev-card-${idx}`} justify="center" my={2}>
+                                            <ParallaxPetCard card={b.card} editable={false} />
+                                        </Flex>
                                     );
                                 }
                                 return null;

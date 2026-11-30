@@ -6,7 +6,6 @@ import { PostDetail } from '@/interface/community.interface';
 import { toaster } from '@/components/ui/toaster';
 import axiosInstance from '@/utils/api';
 import { isAuthenticated } from '@/utils/authUtils';
-import MainTopBar from './main-components/MainTopBar';
 import SpotlightHero from './main-components/SpotlightHero';
 import HotQnASection from './main-components/HotQnASection';
 import LifeSnapFeedSection from './main-components/LifeSnapFeedSection';
@@ -46,7 +45,6 @@ function getPostTargetSpecies(item: PostDetail): string[] {
 
 export default function Main() {
     const [postList, setPostList] = useState<PostDetail[]>([]);
-    const [searchQuery, setSearchQuery] = useState('');
 
     const [authReady, setAuthReady] = useState(false);
     const [isLogin, setIsLogin] = useState(false);
@@ -141,28 +139,16 @@ export default function Main() {
         return [...qna, ...fallback.filter((f) => !qna.some((q) => q.post.id === f.post.id))].slice(0, 2);
     }, [postList, spotlightPost]);
 
-    const filteredFeedPosts = useMemo(() => {
-        let list = [...postList];
-
-        const q = searchQuery.trim().toLowerCase();
-        if (q) {
-            list = list.filter(
-                (item) =>
-                    item.post.title?.toLowerCase().includes(q) ||
-                    item.user?.nickname?.toLowerCase().includes(q) ||
-                    item.tags?.some((t) => t.toLowerCase().includes(q))
-            );
-        }
-
+    const sortedFeedPosts = useMemo(() => {
+        const list = [...postList];
         list.sort(
             (a, b) =>
                 (b.post.like_count ?? 0) +
                 (b.post.comment_count ?? 0) -
                 ((a.post.like_count ?? 0) + (a.post.comment_count ?? 0))
         );
-
         return list;
-    }, [postList, searchQuery]);
+    }, [postList]);
 
     return (
         <Box
@@ -175,24 +161,14 @@ export default function Main() {
             minW={0}
         >
             <VStack align="stretch" gap={{ base: '18px', md: '22px' }} minW={0}>
-                <MainTopBar
-                    searchQuery={searchQuery}
-                    onSearchQueryChange={setSearchQuery}
+                <SpotlightHero
+                    spotlightPost={spotlightPost}
+                    hotQaPost={qnaPosts[0]}
+                    isLogin={isLogin}
+                    primaryPet={primaryPet}
                 />
-
-                {!searchQuery.trim() && (
-                    <>
-                        <SpotlightHero
-                            spotlightPost={spotlightPost}
-                            hotQaPost={qnaPosts[0]}
-                            isLogin={isLogin}
-                            primaryPet={primaryPet}
-                        />
-                        <HotQnASection qnaPosts={qnaPosts} />
-                    </>
-                )}
-
-                <LifeSnapFeedSection posts={filteredFeedPosts} />
+                <HotQnASection qnaPosts={qnaPosts} />
+                <LifeSnapFeedSection posts={sortedFeedPosts} />
             </VStack>
             <MainPopupModal />
         </Box>

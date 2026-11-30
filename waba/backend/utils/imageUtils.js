@@ -65,6 +65,17 @@ export const processAndSavePostImages = async ({ postId, createdAt, files = [], 
             continue;
         }
 
+        if (block.type === 'pet_card' && block.card_id) {
+            const numericCardId = Number(block.card_id);
+            if (Number.isInteger(numericCardId) && numericCardId > 0) {
+                resolvedBlocks.push({
+                    type: 'pet_card',
+                    card_id: numericCardId
+                });
+            }
+            continue;
+        }
+
         if (block.type === 'image') {
             let finalImageUrl = block.image_url || block.previewUrl || '';
             let isSensitive = Boolean(block.is_sensitive);

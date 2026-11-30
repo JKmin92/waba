@@ -15,7 +15,8 @@ import {
     Text,
     VStack,
 } from '@chakra-ui/react';
-import { LuBookmark, LuChevronRight, LuEllipsis, LuExternalLink, LuFolder, LuLogOut, LuPencil, LuPlus, LuSparkles, LuTrash2 } from 'react-icons/lu';
+import { LuBell, LuBookmark, LuCheck, LuChevronDown, LuChevronRight, LuEllipsis, LuExternalLink, LuFileText, LuFolder, LuLogOut, LuMonitor, LuMoon, LuPencil, LuPlus, LuShieldCheck, LuSparkles, LuSun, LuTrash2 } from 'react-icons/lu';
+import { toaster } from '@/components/ui/toaster';
 import { useRouter } from 'next/navigation';
 import { Pet } from '@/interface';
 import UserAvatar from '../../common/UserAvatar';
@@ -966,9 +967,14 @@ export function MypageScrappedNotebooks({
 }
 
 interface MypageSettingsTabProps {
+    isGuest?: boolean;
+    onOpenLogin?: () => void;
     autoJournalEnabled: boolean;
     isUpdatingAutoJournal: boolean;
     onToggleAutoJournal: (checked: boolean) => void;
+    notificationEnabled?: boolean;
+    isUpdatingNotification?: boolean;
+    onToggleNotification?: (checked: boolean) => void;
     onOpenEditProfile: () => void;
     onLogout: () => void;
     userEmail?: string | null;
@@ -980,9 +986,14 @@ interface MypageSettingsTabProps {
 }
 
 export function MypageSettingsTab({
+    isGuest = false,
+    onOpenLogin,
     autoJournalEnabled,
     isUpdatingAutoJournal,
     onToggleAutoJournal,
+    notificationEnabled = true,
+    isUpdatingNotification = false,
+    onToggleNotification,
     onOpenEditProfile,
     onLogout,
     userEmail,
@@ -992,18 +1003,295 @@ export function MypageSettingsTab({
     userRole,
     onOpenWithdraw,
 }: MypageSettingsTabProps) {
+    const [themePreference, setThemePreference] = useState<'light' | 'dark' | 'system'>('light');
+    const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const saved = localStorage.getItem('waba_theme');
+        if (saved === 'dark' || saved === 'light' || saved === 'system') {
+            setThemePreference(saved);
+        }
+        const onThemeChange = (e: Event) => {
+            const detail = (
+                e as CustomEvent<
+                    'light' | 'dark' | 'system' | { preference?: 'light' | 'dark' | 'system'; resolved?: 'light' | 'dark' }
+                >
+            ).detail;
+            if (!detail) return;
+            if (typeof detail === 'string') {
+                setThemePreference(detail);
+            } else if (detail.preference) {
+                setThemePreference(detail.preference);
+            }
+        };
+        window.addEventListener('waba-theme-change', onThemeChange);
+        return () => window.removeEventListener('waba-theme-change', onThemeChange);
+    }, []);
+
+    const handleSelectTheme = (pref: 'light' | 'dark' | 'system') => {
+        setThemePreference(pref);
+        if (typeof window !== 'undefined') {
+            const resolved =
+                pref === 'system'
+                    ? window.matchMedia?.('(prefers-color-scheme: dark)').matches
+                        ? 'dark'
+                        : 'light'
+                    : pref;
+            localStorage.setItem('waba_theme', pref);
+            document.documentElement.setAttribute('data-theme', resolved);
+            window.dispatchEvent(
+                new CustomEvent('waba-theme-change', { detail: { preference: pref, resolved } })
+            );
+        }
+    };
+
+    const themeOptions: { value: 'light' | 'dark' | 'system'; label: string; Icon: React.ComponentType<{ size?: number }> }[] = [
+        { value: 'light', label: '라이트 모드', Icon: LuSun },
+        { value: 'dark', label: '다크 모드', Icon: LuMoon },
+        { value: 'system', label: '시스템 설정', Icon: LuMonitor },
+    ];
+    const selectedThemeOption = themeOptions.find((o) => o.value === themePreference) || themeOptions[0];
+    const SelectedThemeIcon = selectedThemeOption.Icon;
+
     return (
         <VStack align="stretch" gap="16px" minW={0}>
-            {/* 로그인 수단 및 계정 연결 (초기 접힘) */}
-            <SocialAccountsAccordion
-                email={userEmail}
-                hasLocalPassword={hasLocalPassword}
-                primaryProvider={primaryProvider}
-                identities={identities}
-                onOpenEditProfile={onOpenEditProfile}
-            />
+            {/* 비회원 안내 배너 */}
+            {isGuest && (
+                <Flex
+                    bg="var(--waba-purple-soft)"
+                    border="1px solid"
+                    borderColor="var(--waba-purple-border)"
+                    borderRadius="16px"
+                    px={{ base: 4, md: 5 }}
+                    py={3.5}
+                    align="center"
+                    justify="space-between"
+                    gap={3}
+                    flexWrap="wrap"
+                >
+                    <Text fontSize="13px" fontWeight="600" color="var(--waba-purple-text)">
+                        계정 연결·AI 건강 수첩·회원 정보 기능은 로그인 후 이용할 수 있습니다.
+                    </Text>
+                    <Button
+                        size="xs"
+                        rounded="full"
+                        bg="#6338A9"
+                        color="#FFFFFF"
+                        _hover={{ bg: '#522B8F' }}
+                        px={4}
+                        onClick={onOpenLogin}
+                    >
+                        로그인
+                    </Button>
+                </Flex>
+            )}
 
-            {/* AI 건강 수첩 자동 기록 설정 */}
+            {/* 로그인 수단 및 계정 연결 (회원 전용) */}
+            {!isGuest && (
+                <SocialAccountsAccordion
+                    email={userEmail}
+                    hasLocalPassword={hasLocalPassword}
+                    primaryProvider={primaryProvider}
+                    identities={identities}
+                    onOpenEditProfile={onOpenEditProfile}
+                />
+            )}
+
+            {/* 화면 테마 설정 (비회원 + 회원 모두 노출) */}
+            <Flex
+                bg="var(--waba-card)"
+                border="1px solid"
+                borderColor="var(--waba-line)"
+                borderRadius="20px"
+                p={{ base: '18px', md: '22px 24px' }}
+                align={{ base: 'flex-start', sm: 'center' }}
+                justify="space-between"
+                gap={4}
+                flexWrap="wrap"
+            >
+                <HStack gap={3} align="flex-start" flex="1" minW="220px">
+                    <Box
+                        w="34px"
+                        h="34px"
+                        borderRadius="12px"
+                        bg="var(--waba-purple-soft)"
+                        color="var(--waba-purple-text)"
+                        display="flex"
+                        alignItems="center"
+                        justifyContent="center"
+                        flexShrink={0}
+                    >
+                        <SelectedThemeIcon size={16} />
+                    </Box>
+                    <Box>
+                        <Text fontSize="14px" fontWeight="800" color="var(--waba-ink)">
+                            화면 테마
+                        </Text>
+                        <Text fontSize="12px" color="var(--waba-ink-3)" mt="2px">
+                            라이트, 다크 모드 또는 기기 시스템 설정에 맞춰 화면을 표시합니다.
+                        </Text>
+                    </Box>
+                </HStack>
+
+                <Menu.Root
+                    open={themeMenuOpen}
+                    onOpenChange={(e) => setThemeMenuOpen(e.open)}
+                    positioning={{ placement: 'bottom-end', sameWidth: true, gutter: 6 }}
+                >
+                    <Menu.Trigger asChild>
+                        <Flex
+                            as="button"
+                            minW="164px"
+                            h="38px"
+                            px={3.5}
+                            borderRadius="12px"
+                            bg="var(--waba-surface)"
+                            border="1px solid"
+                            borderColor={themeMenuOpen ? '#6338A9' : 'var(--waba-line)'}
+                            boxShadow={themeMenuOpen ? '0 0 0 3px var(--waba-purple-soft)' : 'none'}
+                            align="center"
+                            justify="space-between"
+                            gap={2}
+                            cursor="pointer"
+                            transition="all 0.15s ease"
+                            _hover={{ borderColor: 'var(--waba-purple-border)', bg: 'var(--waba-card)' }}
+                        >
+                            <HStack gap={2}>
+                                <Box color="var(--waba-purple-text)" display="flex" alignItems="center">
+                                    <SelectedThemeIcon size={15} />
+                                </Box>
+                                <Text fontSize="13px" fontWeight="700" color="var(--waba-ink)">
+                                    {selectedThemeOption.label}
+                                </Text>
+                            </HStack>
+                            <Box
+                                color="var(--waba-ink-3)"
+                                display="flex"
+                                alignItems="center"
+                                transition="transform 0.15s ease"
+                                style={{ transform: themeMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                            >
+                                <LuChevronDown size={15} />
+                            </Box>
+                        </Flex>
+                    </Menu.Trigger>
+                    <Portal>
+                        <Menu.Positioner zIndex={50}>
+                            <Menu.Content
+                                borderRadius="14px"
+                                p={1.5}
+                                bg="var(--waba-card)"
+                                border="1px solid"
+                                borderColor="var(--waba-line)"
+                                boxShadow="0 12px 28px rgba(0, 0, 0, 0.14)"
+                            >
+                                {themeOptions.map((opt) => {
+                                    const isSelected = themePreference === opt.value;
+                                    const OptIcon = opt.Icon;
+                                    return (
+                                        <Menu.Item
+                                            key={opt.value}
+                                            value={opt.value}
+                                            borderRadius="10px"
+                                            px={3}
+                                            py={2}
+                                            gap={2.5}
+                                            fontSize="13px"
+                                            fontWeight={isSelected ? '700' : '600'}
+                                            bg={isSelected ? 'var(--waba-purple-soft)' : 'transparent'}
+                                            color={isSelected ? 'var(--waba-purple-text)' : 'var(--waba-ink-2)'}
+                                            cursor="pointer"
+                                            justifyContent="space-between"
+                                            _hover={{
+                                                bg: isSelected ? 'var(--waba-purple-soft)' : 'var(--waba-surface)',
+                                                color: isSelected ? 'var(--waba-purple-text)' : 'var(--waba-ink)',
+                                            }}
+                                            onClick={() => handleSelectTheme(opt.value)}
+                                        >
+                                            <HStack gap={2}>
+                                                <OptIcon size={14} />
+                                                <Text>{opt.label}</Text>
+                                            </HStack>
+                                            {isSelected && <LuCheck size={14} />}
+                                        </Menu.Item>
+                                    );
+                                })}
+                            </Menu.Content>
+                        </Menu.Positioner>
+                    </Portal>
+                </Menu.Root>
+            </Flex>
+
+            {/* 알림 설정 — 모바일 앱 푸시 통합 (모바일·태블릿 전용) */}
+            <Flex
+                display={{ base: 'flex', lg: 'none' }}
+                bg="var(--waba-card)"
+                border="1px solid"
+                borderColor="var(--waba-line)"
+                borderRadius="20px"
+                p={{ base: '18px', md: '22px 24px' }}
+                align={{ base: 'flex-start', sm: 'center' }}
+                justify="space-between"
+                gap={4}
+                flexWrap="wrap"
+            >
+                <HStack gap={3} align="flex-start" flex="1" minW="220px">
+                    <Box
+                        w="34px"
+                        h="34px"
+                        borderRadius="12px"
+                        bg="var(--waba-purple-soft)"
+                        color="var(--waba-purple-text)"
+                        display="flex"
+                        alignItems="center"
+                        justifyContent="center"
+                        flexShrink={0}
+                    >
+                        <LuBell size={16} />
+                    </Box>
+                    <Box>
+                        <Text fontSize="14px" fontWeight="800" color="var(--waba-ink)">
+                            모바일 알림 받기
+                        </Text>
+                        <Text fontSize="12px" color="var(--waba-ink-3)" mt="2px">
+                            댓글·답글·반응 등 모바일 앱 푸시 알림을 한 번에 켜고 끕니다.
+                        </Text>
+                    </Box>
+                </HStack>
+
+                {!isGuest ? (
+                    <Switch.Root
+                        colorPalette="purple"
+                        size="md"
+                        checked={Boolean(notificationEnabled)}
+                        disabled={isUpdatingNotification}
+                        onCheckedChange={(e) => onToggleNotification?.(e.checked)}
+                    >
+                        <Switch.HiddenInput />
+                        <Switch.Control>
+                            <Switch.Thumb />
+                        </Switch.Control>
+                        <Switch.Label fontSize="12px" fontWeight="700" color="var(--waba-ink-2)">
+                            {notificationEnabled ? 'ON' : 'OFF'}
+                        </Switch.Label>
+                    </Switch.Root>
+                ) : (
+                    <Button
+                        size="xs"
+                        rounded="full"
+                        variant="outline"
+                        borderColor="var(--waba-line)"
+                        color="var(--waba-ink-2)"
+                        onClick={onOpenLogin}
+                    >
+                        로그인 후 설정
+                    </Button>
+                )}
+            </Flex>
+
+            {/* AI 건강 수첩 자동 기록 설정 (회원 전용) */}
+            {!isGuest && (
             <Flex
                 bg="var(--waba-card)"
                 border="1px solid"
@@ -1031,10 +1319,10 @@ export function MypageSettingsTab({
                     </Box>
                     <Box>
                         <Text fontSize="14px" fontWeight="800" color="var(--waba-ink)">
-                            ✨ AI 건강 수첩 자동 기록
+                            ✨ AI 자동 기록 · 카드 수집
                         </Text>
                         <Text fontSize="12px" color="var(--waba-ink-3)" mt="2px" lineHeight="1.5">
-                            ON 설정 시 게시글 작성 중 병원·건강 내용을 AI가 감지하면 자동으로 수첩에 기록합니다.
+                            ON 설정 시 게시글 작성 중 병원·건강 내용을 AI가 감지하면 수첩에 기록하고, 반려동물 포토카드를 자동으로 수집합니다.
                         </Text>
                     </Box>
                 </HStack>
@@ -1055,8 +1343,10 @@ export function MypageSettingsTab({
                     </Switch.Label>
                 </Switch.Root>
             </Flex>
+            )}
 
-            {/* 계정 설정 */}
+            {/* 계정 설정 (회원 전용) */}
+            {!isGuest && (
             <Flex
                 bg="var(--waba-card)"
                 border="1px solid"
@@ -1103,8 +1393,73 @@ export function MypageSettingsTab({
                     </Button>
                 </HStack>
             </Flex>
+            )}
 
-            {userRole !== 'ADMIN' && onOpenWithdraw && (
+            {/* 약관 및 정책 카드 */}
+            <Box
+                bg="var(--waba-card)"
+                border="1px solid"
+                borderColor="var(--waba-line)"
+                borderRadius="20px"
+                p={{ base: '18px', md: '22px 24px' }}
+            >
+                <Box mb={3}>
+                    <Text fontSize="14px" fontWeight="800" color="var(--waba-ink)">
+                        약관 및 정책
+                    </Text>
+                    <Text fontSize="12px" color="var(--waba-ink-3)" mt="2px">
+                        서비스 이용약관과 개인정보 처리 기준을 확인할 수 있습니다.
+                    </Text>
+                </Box>
+
+                <VStack align="stretch" gap={0}>
+                    <Flex
+                        as="button"
+                        align="center"
+                        justify="space-between"
+                        px={3}
+                        py={3}
+                        borderRadius="12px"
+                        _hover={{ bg: 'var(--waba-surface)' }}
+                        transition="background 0.15s ease"
+                        cursor="pointer"
+                        onClick={() => toaster.create({ title: '이용약관 페이지는 준비 중입니다.', type: 'info' })}
+                    >
+                        <HStack gap={2.5} color="var(--waba-ink)">
+                            <LuFileText size={16} />
+                            <Text fontSize="13.5px" fontWeight="600">
+                                이용약관
+                            </Text>
+                        </HStack>
+                        <LuChevronRight size={16} color="var(--waba-ink-3)" />
+                    </Flex>
+
+                    <Box h="1px" bg="var(--waba-line)" mx={2} />
+
+                    <Flex
+                        as="button"
+                        align="center"
+                        justify="space-between"
+                        px={3}
+                        py={3}
+                        borderRadius="12px"
+                        _hover={{ bg: 'var(--waba-surface)' }}
+                        transition="background 0.15s ease"
+                        cursor="pointer"
+                        onClick={() => toaster.create({ title: '개인정보처리방침 페이지는 준비 중입니다.', type: 'info' })}
+                    >
+                        <HStack gap={2.5} color="var(--waba-ink)">
+                            <LuShieldCheck size={16} />
+                            <Text fontSize="13.5px" fontWeight="600">
+                                개인정보처리방침
+                            </Text>
+                        </HStack>
+                        <LuChevronRight size={16} color="var(--waba-ink-3)" />
+                    </Flex>
+                </VStack>
+            </Box>
+
+            {!isGuest && userRole !== 'ADMIN' && onOpenWithdraw && (
                 <Flex justify="flex-end" px={1}>
                     <Button
                         type="button"

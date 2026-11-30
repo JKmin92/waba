@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WABA — 상단 바 알림 인박스 드롭다운 (하이브리드)</title>
+  <style>
+    :root {
+      --waba-bg: #FFFFFF;
+      --waba-surface: #FAFBFD;
+      --waba-card: #FFFFFF;
+      --waba-ink: #111115;
+      --waba-ink-2: #4E4E58;
+      --waba-ink-3: #8E8E98;
+      --waba-line: #EAEAEF;
+      --waba-purple: #6338A9;
+      --waba-purple-soft: #F6EBFB;
+      --waba-purple-text: #6338A9;
+      --waba-purple-border: #E5D4F3;
+    }
+    .dark {
+      --waba-bg: #0F1014;
+      --waba-surface: #171921;
+      --waba-card: #14161D;
+      --waba-ink: #F4F5F8;
+      --waba-ink-2: #A5A8B8;
+      --waba-ink-3: #727688;
+      --waba-line: #262936;
+      --waba-purple: #6338A9;
+      --waba-purple-soft: #261A3A;
+      --waba-purple-text: #A984EE;
+      --waba-purple-border: #3B285B;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', 'Plus Jakarta Sans', -apple-system, sans-serif; }
+    body { background: #EEF0F4; color: #111115; padding: 28px; display: flex; flex-direction: column; gap: 28px; }
+    .grid-2 { max-width: 1360px; margin: 0 auto; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .grid-3 { max-width: 1360px; margin: 0 auto; width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+
+    .stage {
+      background: var(--waba-surface); color: var(--waba-ink);
+      border: 1px solid var(--waba-line); border-radius: 20px; padding: 20px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .topbar {
+      height: 56px; padding: 0 16px; border-radius: 14px;
+      background: var(--waba-bg); border: 1px solid var(--waba-line);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .cmd-pill {
+      height: 36px; padding: 0 14px; border-radius: 999px;
+      background: var(--waba-surface); border: 1px solid var(--waba-line);
+      display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--waba-ink-2);
+    }
+    .kbd { padding: 1px 6px; border-radius: 5px; border: 1px solid var(--waba-line); font-size: 10px; color: var(--waba-ink-3); }
+    .icon-circle {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: var(--waba-surface); border: 1px solid var(--waba-line);
+      color: var(--waba-ink); display: flex; align-items: center; justify-content: center; position: relative;
+    }
+    .notif-badge {
+      position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px;
+      border-radius: 999px; background: var(--waba-purple); color: #fff;
+      font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+    }
+
+    .inbox {
+      width: 368px; align-self: flex-end;
+      background: var(--waba-card); color: var(--waba-ink);
+      border: 1px solid var(--waba-line); border-radius: 20px;
+      box-shadow: 0 14px 32px rgba(0,0,0,0.12); overflow: hidden;
+    }
+    .inbox-head {
+      height: 52px; padding: 0 16px; border-bottom: 1px solid var(--waba-line);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .inbox-list { max-height: 320px; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+    .n-row {
+      padding: 10px; border-radius: 14px; display: flex; align-items: center; gap: 10px;
+      position: relative;
+    }
+    .n-row.hover-demo { background: var(--waba-surface); }
+    .av-wrap { width: 38px; height: 38px; border-radius: 50%; background: var(--waba-purple-soft); color: var(--waba-purple-text); font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; position: relative; flex-shrink: 0; }
+    .av-sub { position: absolute; right: -2px; bottom: -2px; width: 16px; height: 16px; border-radius: 50%; background: var(--waba-purple); color: #fff; font-size: 9px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--waba-card); }
+    .n-body { flex: 1; min-width: 0; }
+    .n-title { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .n-desc { font-size: 11.5px; color: var(--waba-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--waba-purple); flex-shrink: 0; }
+    .del-btn { width: 22px; height: 22px; border-radius: 50%; background: var(--waba-card); border: 1px solid var(--waba-line); color: var(--waba-ink-3); font-size: 12px; display: flex; align-items: center; justify-content: center; }
+    .inbox-foot { padding: 12px; border-top: 1px solid var(--waba-line); text-align: center; font-size: 12px; font-weight: 700; color: var(--waba-purple-text); }
+
+    .motion-card {
+      background: var(--waba-card); color: var(--waba-ink);
+      border: 1px solid var(--waba-line); border-radius: 20px; padding: 18px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+    }
+    .droplet { width: 18px; height: 26px; border-radius: 50% 50% 50% 50% / 35% 35% 65% 65%; background: var(--waba-purple); opacity: 0.85; }
+  </style>
+</head>
+<body>
+  <div class="grid-2">
+    <!-- LIGHT -->
+    <div class="stage">
+      <div style="font-size:11px;font-weight:800;color:var(--waba-ink-3);">LIGHT MODE · 상단 바 + 하이브리드 인박스</div>
+      <div class="topbar">
+        <div style="width:24px;"></div>
+        <div class="cmd-pill">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          검색 <span class="kbd">Ctrl</span><span class="kbd">K</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <div class="icon-circle" style="border-color:var(--waba-purple);color:var(--waba-purple);">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="notif-badge">3</span>
+          </div>
+          <div class="icon-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></div>
+          <div class="icon-circle" style="background:var(--waba-purple-soft);color:var(--waba-purple-text);font-weight:800;font-size:12px;">정</div>
+        </div>
+      </div>
+
+      <div class="inbox">
+        <div class="inbox-head">
+          <div style="display:flex;align-items:center;gap:8px;"><strong style="font-size:14px;">알림</strong><span style="padding:2px 8px;border-radius:999px;background:var(--waba-purple-soft);color:var(--waba-purple-text);font-size:11px;font-weight:700;">미읽음 2</span></div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--waba-purple-text);font-weight:700;">
+            <span>모두 읽음</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </div>
+        </div>
+        <div class="inbox-list">
+          <div class="n-row hover-demo">
+            <div class="av-wrap">보<span class="av-sub">💬</span></div>
+            <div class="n-body"><div class="n-title">보리집사님이 댓글을 남겼어요</div><div class="n-desc">"우리 강아지 첫 건강 수첩 기록 · 너무 귀엽네요!"</div></div>
+            <span style="font-size:10px;color:var(--waba-ink-3);">방금 전</span>
+            <span class="del-btn">×</span>
+          </div>
+          <div class="n-row">
+            <div class="av-wrap">루<span class="av-sub">↳</span></div>
+            <div class="n-body"><div class="n-title">루나맘님이 답글을 남겼어요</div><div class="n-desc">"저희 아이도 같은 사료 먹고 있어요!"</div></div>
+            <span style="font-size:10px;color:var(--waba-ink-3);">12분 전</span>
+            <span class="dot"></span>
+          </div>
+          <div class="n-row">
+            <div class="av-wrap">W<span class="av-sub">♥</span></div>
+            <div class="n-body"><div class="n-title" style="font-weight:600;color:var(--waba-ink-2);">건강 수첩에 응원 반응이 달렸어요</div><div class="n-desc">"초코 11월 산책 기록"</div></div>
+            <span style="font-size:10px;color:var(--waba-ink-3);">2시간 전</span>
+          </div>
+        </div>
+        <div class="inbox-foot">전체 알림 보기 →</div>
+      </div>
+    </div>
+
+    <!-- DARK -->
+    <div class="stage dark">
+      <div style="font-size:11px;font-weight:800;color:var(--waba-ink-3);">DARK MODE · 상단 바 + 하이브리드 인박스</div>
+      <div class="topbar">
+        <div style="width:24px;"></div>
+        <div class="cmd-pill">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          검색 <span class="kbd">Ctrl</span><span class="kbd">K</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <div class="icon-circle" style="border-color:var(--waba-purple);color:var(--waba-purple-text);">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="notif-badge">3</span>
+          </div>
+          <div class="icon-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/></svg></div>
+          <div class="icon-circle" style="background:var(--waba-purple-soft);color:var(--waba-purple-text);font-weight:800;font-size:12px;">정</div>
+        </div>
+      </div>
+
+      <div class="inbox">
+        <div class="inbox-head">
+          <div style="display:flex;align-items:center;gap:8px;"><strong style="font-size:14px;">알림</strong><span style="padding:2px 8px;border-radius:999px;background:var(--waba-purple-soft);color:var(--waba-purple-text);font-size:11px;font-weight:700;">미읽음 2</span></div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--waba-purple-text);font-weight:700;">
+            <span>모두 읽음</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </div>
+        </div>
+        <div class="inbox-list">
+          <div class="n-row hover-demo">
+            <div class="av-wrap">보</div>
+            <div class="n-body"><div class="n-title">보리집사님이 댓글을 남겼어요</div><div class="n-desc">"우리 강아지 첫 건강 수첩 기록 · 너무 귀엽네요!"</div></div>
+            <span style="font-size:10px;color:var(--waba-ink-3);">방금 전</span>
+            <span class="del-btn">×</span>
+          </div>
+          <div class="n-row">
+            <div class="av-wrap">루</div>
+            <div class="n-body"><div class="n-title">루나맘님이 답글을 남겼어요</div><div class="n-desc">"저희 아이도 같은 사료 먹고 있어요!"</div></div>
+            <span style="font-size:10px;color:var(--waba-ink-3);">12분 전</span>
+            <span class="dot"></span>
+          </div>
+        </div>
+        <div class="inbox-foot">전체 알림 보기 →</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 하단 모션 & 빈 상태 -->
+  <div class="grid-3">
+    <div class="motion-card">
+      <div style="font-size:11px;font-weight:800;color:var(--waba-purple-text);">① 당김/위로 스크롤 중</div>
+      <div class="droplet"></div>
+      <div style="font-size:12px;font-weight:700;">놓으면 새로고침</div>
+    </div>
+    <div class="motion-card">
+      <div style="font-size:11px;font-weight:800;color:var(--waba-purple-text);">② 새로고침 실행 중</div>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6338A9" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+      <div style="font-size:12px;font-weight:700;">업데이트 중... (새 알림 스프링 진입)</div>
+    </div>
+    <div class="motion-card">
+      <div style="font-size:11px;font-weight:800;color:var(--waba-ink-3);">③ 빈 상태 (Empty)</div>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8E8E98" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      <div style="font-size:12px;color:var(--waba-ink-2);">새로운 알림이 없습니다.</div>
+    </div>
+  </div>
+</body>
+</html>

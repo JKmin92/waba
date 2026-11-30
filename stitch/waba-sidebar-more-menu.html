@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WABA — 사이드바 '더보기' 버튼 &amp; 플로팅 메뉴바 시안</title>
+  <style>
+    :root {
+      --waba-bg: #FFFFFF;
+      --waba-surface: #FAFBFD;
+      --waba-card: #FFFFFF;
+      --waba-ink: #111115;
+      --waba-ink-2: #4E4E58;
+      --waba-ink-3: #8E8E98;
+      --waba-line: #EAEAEF;
+      --waba-purple: #6338A9;
+      --waba-purple-soft: #F6EBFB;
+      --waba-purple-text: #6338A9;
+      --waba-purple-border: #E5D4F3;
+    }
+    .dark {
+      --waba-bg: #0F1014;
+      --waba-surface: #171921;
+      --waba-card: #14161D;
+      --waba-ink: #F4F5F8;
+      --waba-ink-2: #A5A8B8;
+      --waba-ink-3: #727688;
+      --waba-line: #262936;
+      --waba-purple: #6338A9;
+      --waba-purple-soft: #261A3A;
+      --waba-purple-text: #A984EE;
+      --waba-purple-border: #3B285B;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', 'Plus Jakarta Sans', -apple-system, sans-serif; }
+    body { background: #F1F2F6; color: #111115; padding: 32px; }
+    .wrap { max-width: 1280px; margin: 0 auto; display: flex; gap: 32px; flex-wrap: wrap; align-items: flex-start; }
+    .col { display: flex; flex-direction: column; gap: 10px; }
+    .label { font-size: 12px; font-weight: 800; color: #4E4E58; }
+
+    .sidebar {
+      width: 236px;
+      height: 760px;
+      background: var(--waba-bg);
+      color: var(--waba-ink);
+      border: 1px solid var(--waba-line);
+      border-radius: 20px;
+      padding: 22px 14px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 12px 32px rgba(17,17,21,0.08);
+    }
+    .logo { font-size: 20px; font-weight: 900; padding: 0 10px 18px; }
+    .logo span { color: var(--waba-purple); }
+    .nav { display: flex; flex-direction: column; gap: 4px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 12px;
+      font-size: 14px; font-weight: 600; color: var(--waba-ink-2);
+    }
+    .nav-item.active { background: var(--waba-purple-soft); color: var(--waba-purple-text); font-weight: 700; }
+    .btn-cta {
+      margin-top: 14px; width: 100%; padding: 11px; border-radius: 999px; border: none;
+      background: var(--waba-purple); color: #fff; font-size: 14px; font-weight: 700;
+    }
+
+    .bottom-area { margin-top: auto; display: flex; flex-direction: column; gap: 10px; position: relative; }
+    .more-btn {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border-radius: 12px; font-size: 14px; font-weight: 700;
+      background: var(--waba-purple-soft); color: var(--waba-purple-text);
+      border: 1px solid var(--waba-purple-border);
+    }
+    .floating-menu {
+      position: absolute; bottom: 100%; left: 0; right: 0; margin-bottom: 8px;
+      background: var(--waba-card); border: 1px solid var(--waba-line);
+      border-radius: 16px; padding: 6px;
+      box-shadow: 0 14px 32px rgba(0,0,0,0.14);
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .fm-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--waba-ink);
+    }
+    .fm-item:hover { background: var(--waba-surface); }
+    .fm-divider { height: 1px; background: var(--waba-line); margin: 4px 6px; }
+
+    .divider { height: 1px; background: var(--waba-line); }
+    .theme-btn {
+      width: 100%; padding: 9px 12px; border-radius: 999px;
+      border: 1px solid var(--waba-line); background: var(--waba-surface);
+      color: var(--waba-ink-2); font-size: 12px; font-weight: 700; text-align: center;
+    }
+    .user-card {
+      padding: 10px 12px; border-radius: 14px; background: var(--waba-surface);
+      border: 1px solid var(--waba-line); display: flex; align-items: center; justify-content: space-between;
+    }
+    .av { width: 32px; height: 32px; border-radius: 50%; background: var(--waba-purple-soft); color: var(--waba-purple-text); font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+
+    .drawer {
+      width: 280px; background: var(--waba-bg); color: var(--waba-ink);
+      border: 1px solid var(--waba-line); border-radius: 20px; padding: 20px 16px;
+      display: flex; flex-direction: column; gap: 10px; box-shadow: 0 12px 32px rgba(17,17,21,0.08);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- 라이트 모드 -->
+    <div class="col">
+      <div class="label">LIGHT MODE · 데스크톱 사이드바 (메뉴 열림)</div>
+      <aside class="sidebar">
+        <div class="logo">WABA<span>.</span></div>
+        <nav class="nav">
+          <div class="nav-item active">홈</div>
+          <div class="nav-item">커뮤니티</div>
+          <div class="nav-item">건강 수첩</div>
+          <div class="nav-item">공지 · 이벤트</div>
+          <div class="nav-item">마이페이지</div>
+        </nav>
+        <button class="btn-cta">+ 올리기</button>
+
+        <div class="bottom-area">
+          <div class="floating-menu">
+            <div class="fm-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              FAQ
+            </div>
+            <div class="fm-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              Q&amp;A
+            </div>
+            <div class="fm-divider"></div>
+            <div class="fm-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              설정
+            </div>
+          </div>
+
+          <div class="more-btn">
+            <span style="display:flex;align-items:center;gap:10px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+              더보기
+            </span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+          </div>
+
+          <div class="divider"></div>
+          <div class="theme-btn">다크 모드</div>
+          <div class="user-card">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div class="av">정</div>
+              <div><div style="font-size:12px;font-weight:700;">정키</div><div style="font-size:10px;color:var(--waba-ink-3);">abc@naver.com</div></div>
+            </div>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- 다크 모드 -->
+    <div class="col">
+      <div class="label">DARK MODE · 데스크톱 사이드바 (메뉴 열림)</div>
+      <aside class="sidebar dark">
+        <div class="logo">WABA<span>.</span></div>
+        <nav class="nav">
+          <div class="nav-item active">홈</div>
+          <div class="nav-item">커뮤니티</div>
+          <div class="nav-item">건강 수첩</div>
+          <div class="nav-item">공지 · 이벤트</div>
+          <div class="nav-item">마이페이지</div>
+        </nav>
+        <button class="btn-cta">+ 올리기</button>
+
+        <div class="bottom-area">
+          <div class="floating-menu">
+            <div class="fm-item">FAQ</div>
+            <div class="fm-item">Q&amp;A</div>
+            <div class="fm-divider"></div>
+            <div class="fm-item">설정</div>
+          </div>
+
+          <div class="more-btn">
+            <span>더보기</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+          </div>
+
+          <div class="divider"></div>
+          <div class="theme-btn">라이트 모드</div>
+          <div class="user-card">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div class="av">정</div>
+              <div><div style="font-size:12px;font-weight:700;">정키</div><div style="font-size:10px;color:var(--waba-ink-3);">abc@naver.com</div></div>
+            </div>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- 모바일/태블릿 드로어 미니 프리뷰 -->
+    <div class="col">
+      <div class="label">MOBILE / TABLET DRAWER · 통합 메뉴</div>
+      <div class="drawer">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1px solid var(--waba-line);">
+          <strong style="font-size:18px;">WABA<span style="color:var(--waba-purple);">.</span></strong>
+          <span style="color:var(--waba-ink-3);">✕</span>
+        </div>
+        <div class="nav-item active">홈</div>
+        <div class="nav-item">커뮤니티</div>
+        <div class="nav-item">건강 수첩</div>
+        <div class="nav-item">공지 · 이벤트</div>
+        <div class="nav-item">마이페이지</div>
+        <div class="divider"></div>
+        <div class="nav-item">FAQ</div>
+        <div class="nav-item">Q&amp;A</div>
+        <div class="nav-item">설정</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

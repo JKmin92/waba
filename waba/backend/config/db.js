@@ -734,6 +734,113 @@ const pool = mysql.createPool({
                 console.log(`✅ [DB Migration] users.${col.name} 컬럼 추가 완료.`);
             }
         }
+
+        // 21) notifications 테이블 생성
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS \`notifications\` (
+              \`id\` BIGINT AUTO_INCREMENT PRIMARY KEY,
+              \`recipient_user_id\` VARCHAR(50) NOT NULL,
+              \`actor_user_id\` VARCHAR(50) NULL,
+              \`type\` ENUM('POST_COMMENT', 'COMMENT_REPLY', 'POST_LIKE', 'COMMENT_LIKE', 'NOTEBOOK_COMMENT', 'NOTEBOOK_SCRAP', 'SYSTEM') NOT NULL,
+              \`title\` VARCHAR(180) NOT NULL,
+              \`body\` VARCHAR(255) NULL,
+              \`target_title\` VARCHAR(180) NULL,
+              \`link_url\` VARCHAR(255) NOT NULL,
+              \`reference_type\` VARCHAR(30) NULL,
+              \`reference_id\` VARCHAR(64) NULL,
+              \`is_read\` TINYINT(1) NOT NULL DEFAULT 0,
+              \`read_at\` DATETIME NULL,
+              \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+              INDEX \`idx_notifications_recipient_created\` (\`recipient_user_id\`, \`created_at\` DESC),
+              INDEX \`idx_notifications_recipient_unread\` (\`recipient_user_id\`, \`is_read\`, \`created_at\` DESC)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        `);
+        console.log("✅ [DB Migration] notifications 테이블 확인/생성 완료.");
+
+        const [notifRefCols] = await pool.query("SHOW COLUMNS FROM `notifications` LIKE 'reference_id'");
+        if (notifRefCols.length > 0 && !String(notifRefCols[0].Type || '').toLowerCase().startsWith('varchar')) {
+            await pool.query("ALTER TABLE `notifications` MODIFY COLUMN `reference_id` VARCHAR(64) NULL");
+            console.log("✅ [DB Migration] notifications.reference_id VARCHAR(64) 변경 완료.");
+        }
+
+        // 22) users.notification_enabled 컬럼 추가
+        const [notifEnabledCols] = await pool.query("SHOW COLUMNS FROM `users` LIKE 'notification_enabled'");
+        if (notifEnabledCols.length === 0) {
+            await pool.query("ALTER TABLE `users` ADD COLUMN `notification_enabled` TINYINT(1) NOT NULL DEFAULT 1");
+            console.log("✅ [DB Migration] users.notification_enabled 컬럼 추가 완료.");
+        }
+
+        // 23) faqs & qna_inquiries 테이블 생성
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS \`faqs\` (
+              \`id\` BIGINT AUTO_INCREMENT PRIMARY KEY,
+              \`category\` VARCHAR(30) NOT NULL DEFAULT 'GENERAL',
+              \`question\` VARCHAR(255) NOT NULL,
+              \`answer\` TEXT NOT NULL,
+              \`sort_order\` INT NOT NULL DEFAULT 0,
+              \`is_published\` TINYINT(1) NOT NULL DEFAULT 1,
+              \`created_by\` VARCHAR(50) NULL,
+              \`updated_by\` VARCHAR(50) NULL,
+              \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+              \`updated_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+              INDEX \`idx_faqs_pub_cat_order\` (\`is_published\`, \`category\`, \`sort_order\`, \`id\`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        `);
+        console.log("✅ [DB Migration] faqs 테이블 확인/생성 완료.");
+
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS \`qna_inquiries\` (
+              \`id\` BIGINT AUTO_INCREMENT PRIMARY KEY,
+              \`user_id\` VARCHAR(50) NOT NULL,
+              \`category\` VARCHAR(30) NOT NULL DEFAULT 'GENERAL',
+              \`title\` VARCHAR(200) NOT NULL,
+              \`content\` TEXT NOT NULL,
+              \`status\` ENUM('WAITING', 'IN_REVIEW', 'ANSWERED') NOT NULL DEFAULT 'WAITING',
+              \`answer_content\` TEXT NULL,
+              \`answered_by\` VARCHAR(50) NULL,
+              \`answered_at\` DATETIME NULL,
+              \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+              \`updated_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+              INDEX \`idx_qna_user_created\` (\`user_id\`, \`created_at\` DESC),
+              INDEX \`idx_qna_status_created\` (\`status\`, \`created_at\` DESC)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        `);
+        console.log("✅ [DB Migration] qna_inquiries 테이블 확인/생성 완료.");
+
+        // 24) 반려동물 포토카드(pet_cards) & 일일 평가 로그(pet_card_eval_logs) 테이블 생성
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS \`pet_cards\` (
+              \`id\` BIGINT AUTO_INCREMENT PRIMARY KEY,
+              \`user_id\` VARCHAR(100) NOT NULL,
+              \`pet_id\` VARCHAR(100) NOT NULL,
+              \`post_id\` VARCHAR(100) NOT NULL,
+              \`image_url\` TEXT NOT NULL,
+              \`title\` VARCHAR(100) NOT NULL,
+              \`location_label\` VARCHAR(60) NOT NULL DEFAULT '',
+              \`story_summary\` TEXT NOT NULL,
+              \`mood_tag\` VARCHAR(40) NULL,
+              \`event_date\` DATE NOT NULL,
+              \`grade\` ENUM('NORMAL','SPECIAL') NOT NULL DEFAULT 'NORMAL',
+              \`art_score\` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+              \`created_at\` DATETIME DEFAULT CURRENT_TIMESTAMP,
+              \`updated_at\` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+              UNIQUE KEY \`uk_pet_cards_post\` (\`post_id\`),
+              INDEX \`idx_pet_cards_user_created\` (\`user_id\`, \`created_at\`),
+              INDEX \`idx_pet_cards_user_pet\` (\`user_id\`, \`pet_id\`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        `);
+        console.log("✅ [DB Migration] pet_cards 테이블 확인/생성 완료.");
+
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS \`pet_card_eval_logs\` (
+              \`id\` BIGINT AUTO_INCREMENT PRIMARY KEY,
+              \`user_id\` VARCHAR(100) NOT NULL,
+              \`eval_date\` DATE NOT NULL,
+              \`created_at\` DATETIME DEFAULT CURRENT_TIMESTAMP,
+              INDEX \`idx_pet_card_eval_user_date\` (\`user_id\`, \`eval_date\`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        `);
+        console.log("✅ [DB Migration] pet_card_eval_logs 테이블 확인/생성 완료.");
     } catch (err) {
         console.error("⚠️ [DB Migration] pet_journeys/posts 테이블 생성 실패:", err.message);
     }

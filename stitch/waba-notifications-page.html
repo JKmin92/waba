@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WABA — 알림 전용 전체 페이지 (/notifications)</title>
+  <style>
+    :root {
+      --waba-bg: #FFFFFF;
+      --waba-surface: #FAFBFD;
+      --waba-card: #FFFFFF;
+      --waba-ink: #111115;
+      --waba-ink-2: #4E4E58;
+      --waba-ink-3: #8E8E98;
+      --waba-line: #EAEAEF;
+      --waba-purple: #6338A9;
+      --waba-purple-soft: #F6EBFB;
+      --waba-purple-text: #6338A9;
+    }
+    .dark {
+      --waba-bg: #0F1014;
+      --waba-surface: #171921;
+      --waba-card: #14161D;
+      --waba-ink: #F4F5F8;
+      --waba-ink-2: #A5A8B8;
+      --waba-ink-3: #727688;
+      --waba-line: #262936;
+      --waba-purple: #6338A9;
+      --waba-purple-soft: #261A3A;
+      --waba-purple-text: #A984EE;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', 'Plus Jakarta Sans', -apple-system, sans-serif; }
+    body { background: #EEF0F4; padding: 28px; }
+    .grid-2 { max-width: 1360px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .page {
+      background: var(--waba-bg); color: var(--waba-ink);
+      border: 1px solid var(--waba-line); border-radius: 24px; padding: 28px;
+      display: flex; flex-direction: column; gap: 18px;
+    }
+    .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+    .head h1 { font-size: 24px; font-weight: 800; }
+    .head p { font-size: 13px; color: var(--waba-ink-3); margin-top: 2px; }
+    .btn-sm { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--waba-line); background: var(--waba-surface); color: var(--waba-ink); font-size: 11px; font-weight: 700; }
+    .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--waba-line); background: var(--waba-card); color: var(--waba-ink-2); font-size: 12px; font-weight: 700; }
+    .pill.active { background: var(--waba-purple); color: #fff; border-color: var(--waba-purple); }
+    .group-title { font-size: 12px; font-weight: 800; color: var(--waba-ink-3); margin-top: 4px; }
+    .n-card {
+      padding: 14px 16px; border-radius: 16px; border: 1px solid var(--waba-line);
+      background: var(--waba-card); display: flex; align-items: center; gap: 12px;
+    }
+    .n-card.unread { background: var(--waba-surface); }
+    .av { width: 42px; height: 42px; border-radius: 50%; background: var(--waba-purple-soft); color: var(--waba-purple-text); font-weight: 800; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .post-chip { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: var(--waba-purple-soft); color: var(--waba-purple-text); font-size: 11px; font-weight: 700; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--waba-purple); flex-shrink: 0; }
+  </style>
+</head>
+<body>
+  <div class="grid-2">
+    <!-- LIGHT -->
+    <section class="page">
+      <div style="font-size:11px;font-weight:800;color:var(--waba-ink-3);">LIGHT MODE · /notifications</div>
+      <div class="head">
+        <div><h1>알림</h1><p>내 게시글 댓글, 답글 및 활동 소식을 모아볼 수 있어요.</p></div>
+        <div style="display:flex;gap:6px;"><button class="btn-sm">모두 읽음</button><button class="btn-sm">읽은 알림 삭제</button><button class="btn-sm">↻</button></div>
+      </div>
+      <div class="pills"><span class="pill active">전체</span><span class="pill">읽지 않음 (2)</span><span class="pill">댓글 · 답글</span><span class="pill">반응 · 수첩</span></div>
+
+      <div class="group-title">오늘</div>
+      <div class="n-card unread">
+        <div class="av">보</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:13px;font-weight:700;">보리집사님이 내 게시글에 댓글을 남겼습니다.</div>
+          <span class="post-chip">우리 강아지 첫 건강 수첩 기록</span>
+        </div>
+        <span style="font-size:11px;color:var(--waba-ink-3);">방금 전</span>
+        <span class="dot"></span>
+      </div>
+      <div class="n-card unread">
+        <div class="av">루</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:13px;font-weight:700;">루나맘님이 내 댓글에 답글을 남겼습니다.</div>
+          <span class="post-chip">가을 산책 하네스 추천</span>
+        </div>
+        <span style="font-size:11px;color:var(--waba-ink-3);">12분 전</span>
+        <span class="dot"></span>
+      </div>
+
+      <div class="group-title">이번 주</div>
+      <div class="n-card">
+        <div class="av">W</div>
+        <div style="flex:1;min-width:0;color:var(--waba-ink-2);">
+          <div style="font-size:13px;font-weight:600;">내 건강 수첩에 새로운 응원 반응이 달렸습니다.</div>
+          <span class="post-chip">초코 11월 산책 기록</span>
+        </div>
+        <span style="font-size:11px;color:var(--waba-ink-3);">2일 전</span>
+      </div>
+    </section>
+
+    <!-- DARK -->
+    <section class="page dark">
+      <div style="font-size:11px;font-weight:800;color:var(--waba-ink-3);">DARK MODE · /notifications</div>
+      <div class="head">
+        <div><h1>알림</h1><p>내 게시글 댓글, 답글 및 활동 소식을 모아볼 수 있어요.</p></div>
+        <div style="display:flex;gap:6px;"><button class="btn-sm">모두 읽음</button><button class="btn-sm">읽은 알림 삭제</button><button class="btn-sm">↻</button></div>
+      </div>
+      <div class="pills"><span class="pill active">전체</span><span class="pill">읽지 않음 (2)</span><span class="pill">댓글 · 답글</span><span class="pill">반응 · 수첩</span></div>
+
+      <div class="group-title">오늘</div>
+      <div class="n-card unread">
+        <div class="av">보</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:13px;font-weight:700;">보리집사님이 내 게시글에 댓글을 남겼습니다.</div>
+          <span class="post-chip">우리 강아지 첫 건강 수첩 기록</span>
+        </div>
+        <span style="font-size:11px;color:var(--waba-ink-3);">방금 전</span>
+        <span class="dot"></span>
+      </div>
+
+      <div class="group-title">이번 주</div>
+      <div class="n-card">
+        <div class="av">W</div>
+        <div style="flex:1;min-width:0;color:var(--waba-ink-2);">
+          <div style="font-size:13px;font-weight:600;">내 건강 수첩에 새로운 응원 반응이 달렸습니다.</div>
+          <span class="post-chip">초코 11월 산책 기록</span>
+        </div>
+        <span style="font-size:11px;color:var(--waba-ink-3);">2일 전</span>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

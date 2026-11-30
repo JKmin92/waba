@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WABA — 게시글 카드 첨부 모달 · 상세 임베드 · AI 통합 설정</title>
+  <style>
+    :root {
+      --waba-bg: #FFFFFF;
+      --waba-surface: #FAFBFD;
+      --waba-card: #FFFFFF;
+      --waba-ink: #111115;
+      --waba-ink-2: #4E4E58;
+      --waba-ink-3: #8E8E98;
+      --waba-line: #EAEAEF;
+      --waba-purple: #6338A9;
+      --waba-purple-soft: #F6EBFB;
+      --waba-purple-text: #6338A9;
+    }
+    .dark {
+      --waba-bg: #0F1014;
+      --waba-surface: #171921;
+      --waba-card: #14161D;
+      --waba-ink: #F4F5F8;
+      --waba-ink-2: #A5A8B8;
+      --waba-ink-3: #727688;
+      --waba-line: #262936;
+      --waba-purple: #6338A9;
+      --waba-purple-soft: #261A3A;
+      --waba-purple-text: #A984EE;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', 'Plus Jakarta Sans', -apple-system, sans-serif; }
+    body { background: #EEF0F4; padding: 28px; display: flex; flex-direction: column; gap: 28px; }
+    .grid-2 { max-width: 1360px; margin: 0 auto; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+    .panel {
+      background: var(--waba-card); color: var(--waba-ink);
+      border: 1px solid var(--waba-line); border-radius: 22px; padding: 24px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .chip { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--waba-line); font-size: 12px; font-weight: 700; color: var(--waba-ink-2); }
+    .chip.active { background: var(--waba-purple-soft); color: var(--waba-purple-text); border-color: var(--waba-purple); }
+    .mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .mini-card {
+      aspect-ratio: 3 / 4; border-radius: 16px; padding: 12px; color: #fff;
+      background: linear-gradient(155deg, #E9D5FF 0%, #8B5CF6 50%, #3B0764 100%);
+      display: flex; flex-direction: column; justify-content: flex-end; position: relative;
+    }
+    .mini-card.selected { outline: 3px solid var(--waba-purple); outline-offset: 2px; }
+    .check-badge { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; background: var(--waba-purple); color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+    .btn-primary { width: 100%; padding: 11px; border-radius: 999px; border: none; background: var(--waba-purple); color: #fff; font-size: 13px; font-weight: 700; }
+
+    .embed-box {
+      padding: 20px; border-radius: 18px; background: var(--waba-surface);
+      border: 1px solid var(--waba-line); display: flex; flex-direction: column; align-items: center; gap: 12px;
+    }
+    .switch { width: 42px; height: 24px; border-radius: 999px; background: var(--waba-purple); position: relative; flex-shrink: 0; }
+    .switch::after { content: ""; position: absolute; right: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+  </style>
+</head>
+<body>
+  <!-- 1. 에디터 내 카드 첨부 모달 -->
+  <div class="grid-2">
+    <section class="panel">
+      <div><h2 style="font-size:17px;font-weight:800;">내 수집 카드 첨부하기</h2><p style="font-size:12px;color:var(--waba-ink-3);margin-top:2px;">게시글 본문에 3D 포토카드를 자랑해 보세요.</p></div>
+      <div style="display:flex;gap:6px;"><span class="chip active">전체</span><span class="chip">모아</span><span class="chip">보리</span></div>
+      <div class="mini-grid">
+        <div class="mini-card selected"><span class="check-badge">✓</span><strong style="font-size:12px;">햇살 아래 꿀잠 보리</strong><span style="font-size:10px;opacity:0.85;">No. 0007</span></div>
+        <div class="mini-card" style="background:linear-gradient(160deg,#FDE68A,#F59E0B,#78350F);"><strong style="font-size:12px;">병원 다녀온 모아</strong><span style="font-size:10px;opacity:0.85;">No. 0014</span></div>
+        <div class="mini-card" style="background:linear-gradient(160deg,#A7F3D0,#059669,#064E3B);"><strong style="font-size:12px;">한강 산책 루나</strong><span style="font-size:10px;opacity:0.85;">No. 0003</span></div>
+      </div>
+      <button class="btn-primary">선택한 카드 첨부하기</button>
+    </section>
+
+    <section class="panel dark">
+      <div><h2 style="font-size:17px;font-weight:800;">내 수집 카드 첨부하기 (DARK)</h2><p style="font-size:12px;color:var(--waba-ink-3);margin-top:2px;">게시글 본문에 3D 포토카드를 자랑해 보세요.</p></div>
+      <div style="display:flex;gap:6px;"><span class="chip active">전체</span><span class="chip">모아</span><span class="chip">보리</span></div>
+      <div class="mini-grid">
+        <div class="mini-card selected"><span class="check-badge">✓</span><strong style="font-size:12px;">햇살 아래 꿀잠 보리</strong><span style="font-size:10px;opacity:0.85;">No. 0007</span></div>
+        <div class="mini-card" style="background:linear-gradient(160deg,#FDE68A,#F59E0B,#78350F);"><strong style="font-size:12px;">병원 다녀온 모아</strong><span style="font-size:10px;opacity:0.85;">No. 0014</span></div>
+        <div class="mini-card" style="background:linear-gradient(160deg,#A7F3D0,#059669,#064E3B);"><strong style="font-size:12px;">한강 산책 루나</strong><span style="font-size:10px;opacity:0.85;">No. 0003</span></div>
+      </div>
+      <button class="btn-primary">선택한 카드 첨부하기</button>
+    </section>
+  </div>
+
+  <!-- 2. 게시글 상세 본문 3D 카드 임베드 & 3. 설정 통합 토글 -->
+  <div class="grid-2">
+    <section class="panel">
+      <div style="font-size:14px;font-weight:800;">게시글 상세 본문 속 3D 카드 자랑 임베드</div>
+      <p style="font-size:13px;color:var(--waba-ink-2);line-height:1.6;">오늘 한강 산책 다녀왔는데 햇살이 너무 좋아서 보리 스페셜 카드가 발급됐어요!</p>
+      <div class="embed-box">
+        <div class="mini-card" style="width:200px;"><strong style="font-size:15px;">햇살 아래 꿀잠 자는 보리</strong><span style="font-size:11px;opacity:0.9;">2026.11.29 · No. 0007</span></div>
+        <div style="font-size:11px;font-weight:700;color:var(--waba-purple-text);">✦ No. 0007 · @정키님이 자랑한 보리 카드 · 클릭해서 뒤집어보기</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div style="font-size:14px;font-weight:800;">마이페이지 설정 탭 — AI 통합 토글 변경안</div>
+      <div style="padding:18px;border-radius:16px;background:var(--waba-surface);border:1px solid var(--waba-line);display:flex;justify-content:space-between;align-items:center;gap:16px;">
+        <div>
+          <strong style="font-size:15px;">✨ AI 자동 기록 · 카드 수집</strong>
+          <p style="font-size:12px;color:var(--waba-ink-2);margin-top:4px;line-height:1.5;">ON 설정 시 게시글을 AI가 분석해 건강·병원 내용은 수첩에 기록하고, 밝은 반려동물 사진은 포토카드로 자동 수집합니다.</p>
+        </div>
+        <div class="switch"></div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

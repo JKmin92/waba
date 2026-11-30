@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WABA — 반려동물 포토카드 수집 (Parallax Ticket)</title>
+  <style>
+    :root {
+      --waba-bg: #FFFFFF;
+      --waba-surface: #FAFBFD;
+      --waba-card: #FFFFFF;
+      --waba-ink: #111115;
+      --waba-ink-2: #4E4E58;
+      --waba-ink-3: #8E8E98;
+      --waba-line: #EAEAEF;
+      --waba-purple: #6338A9;
+      --waba-purple-soft: #F6EBFB;
+      --waba-purple-text: #6338A9;
+    }
+    .dark {
+      --waba-bg: #0F1014;
+      --waba-surface: #171921;
+      --waba-card: #14161D;
+      --waba-ink: #F4F5F8;
+      --waba-ink-2: #A5A8B8;
+      --waba-ink-3: #727688;
+      --waba-line: #262936;
+      --waba-purple: #6338A9;
+      --waba-purple-soft: #261A3A;
+      --waba-purple-text: #A984EE;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', 'Plus Jakarta Sans', -apple-system, sans-serif; }
+    body { background: #EEF0F4; color: #111115; padding: 28px; display: flex; flex-direction: column; gap: 32px; }
+    .sec-title { max-width: 1360px; margin: 0 auto 10px; font-size: 13px; font-weight: 800; color: #4E4E58; }
+
+    /* Anatomy Row */
+    .anatomy { max-width: 1360px; margin: 0 auto; display: flex; gap: 28px; justify-content: center; flex-wrap: wrap; }
+    .ticket {
+      width: 264px; height: 356px; border-radius: 26px; overflow: hidden;
+      position: relative; box-shadow: 0 18px 36px rgba(17,17,21,0.14);
+      display: flex; flex-direction: column; justify-content: flex-end;
+    }
+    .ticket-art-1 { background: linear-gradient(160deg, #FDE68A 0%, #F59E0B 45%, #78350F 100%); }
+    .ticket-art-2 {
+      background: linear-gradient(155deg, #E9D5FF 0%, #8B5CF6 48%, #3B0764 100%);
+      border: 2px solid #C084FC;
+      box-shadow: 0 18px 40px rgba(99, 56, 169, 0.28);
+    }
+    .glare {
+      position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(circle at 28% 22%, rgba(255,255,255,0.38), transparent 52%);
+    }
+    .ticket-grad {
+      position: relative; z-index: 2; padding: 20px;
+      background: linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.28) 65%, transparent 100%);
+      color: #fff; display: flex; flex-direction: column; gap: 8px;
+    }
+    .special-badge {
+      position: absolute; top: 14px; left: 14px; z-index: 3;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(17,17,21,0.72); border: 1px solid rgba(255,255,255,0.35);
+      color: #FDE68A; font-size: 11px; font-weight: 800;
+    }
+    .t-title { font-size: 20px; font-weight: 700; line-height: 1.25; word-break: keep-all; }
+    .t-meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; opacity: 0.9; }
+    .t-no { font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    /* Back of Card */
+    .ticket-back {
+      width: 264px; height: 356px; border-radius: 26px; padding: 18px;
+      background: var(--waba-card); color: var(--waba-ink);
+      border: 1px solid var(--waba-line); box-shadow: 0 18px 36px rgba(17,17,21,0.12);
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .quote-box {
+      padding: 12px; border-radius: 14px; background: var(--waba-surface);
+      border: 1px solid var(--waba-line); font-size: 12px; line-height: 1.55; color: var(--waba-ink-2);
+    }
+    .meta-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; font-size: 10.5px; }
+    .meta-3 > div { padding: 6px 4px; border-radius: 10px; background: var(--waba-surface); }
+    .btn-post {
+      width: 100%; padding: 10px; border-radius: 999px; border: none;
+      background: var(--waba-purple); color: #fff; font-size: 12px; font-weight: 700;
+    }
+
+    /* Collection Tab Preview */
+    .grid-2 { max-width: 1360px; margin: 0 auto; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .page-panel {
+      background: var(--waba-bg); color: var(--waba-ink);
+      border: 1px solid var(--waba-line); border-radius: 24px; padding: 24px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--waba-line); padding-bottom: 12px; }
+    .tab { padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--waba-ink-3); }
+    .tab.active { background: var(--waba-purple); color: #fff; }
+    .chip { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--waba-line); font-size: 11px; font-weight: 700; color: var(--waba-ink-2); }
+    .chip.active { background: var(--waba-purple-soft); color: var(--waba-purple-text); border-color: var(--waba-purple); }
+    .cards-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .mini-ticket {
+      aspect-ratio: 3 / 4; border-radius: 18px; overflow: hidden; position: relative;
+      display: flex; flex-direction: column; justify-content: flex-end;
+    }
+  </style>
+</head>
+<body>
+  <div>
+    <div class="sec-title">1. 포토카드 3종 해부 (일반 카드 · 92점+ 스페셜 아트 · 뒷면 플립)</div>
+    <div class="anatomy">
+      <!-- ① 일반 카드 -->
+      <div class="ticket ticket-art-1">
+        <div class="glare"></div>
+        <svg width="120" height="120" viewBox="0 0 120 120" style="position:absolute;top:52px;left:72px;opacity:0.35;" fill="none" stroke="#FFFFFF" stroke-width="3">
+          <circle cx="60" cy="54" r="24"/><path d="M40 38l-8-18 18 8M80 38l8-18-18 8"/>
+        </svg>
+        <div class="ticket-grad">
+          <div class="t-title">병원 다녀와서<br/>힘든 모아</div>
+          <div class="t-meta"><span>2026.11.30 · 차오름 병원</span><span class="t-no">No. 0014</span></div>
+        </div>
+      </div>
+
+      <!-- ② 스페셜 카드 -->
+      <div class="ticket ticket-art-2">
+        <span class="special-badge">✦ SPECIAL · 94점</span>
+        <div class="glare"></div>
+        <svg width="120" height="120" viewBox="0 0 120 120" style="position:absolute;top:56px;left:72px;opacity:0.4;" fill="none" stroke="#FFFFFF" stroke-width="3">
+          <circle cx="60" cy="60" r="26"/><path d="M36 44c-6 12-6 24 0 36M84 44c6 12 6 24 0 36"/>
+        </svg>
+        <div class="ticket-grad">
+          <div class="t-title">햇살 아래 꿀잠<br/>자는 보리</div>
+          <div class="t-meta"><span>2026.11.29 · 한강 공원</span><span class="t-no">No. 0007</span></div>
+        </div>
+      </div>
+
+      <!-- ③ 뒷면 -->
+      <div class="ticket-back">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span style="font-family:ui-monospace,monospace;font-size:11px;font-weight:800;color:var(--waba-purple-text);">No. 0014</span>
+            <span style="padding:2px 8px;border-radius:999px;background:var(--waba-purple-soft);color:var(--waba-purple-text);font-size:11px;font-weight:700;">모아</span>
+          </div>
+          <div style="display:flex;gap:6px;color:var(--waba-ink-3);">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+          </div>
+        </div>
+        <div class="quote-box">
+          "예방접종 후 집에 돌아와 푹 쉬고 있는 모아의 모습이 기특하면서도 애틋한 하루였어요."
+        </div>
+        <div class="meta-3">
+          <div><div style="color:var(--waba-ink-3);">날짜</div><strong>11.30</strong></div>
+          <div><div style="color:var(--waba-ink-3);">장소</div><strong>차오름</strong></div>
+          <div><div style="color:var(--waba-ink-3);">분위기</div><strong>긍정 케어</strong></div>
+        </div>
+        <div>
+          <button class="btn-post">원본 게시글 보기 →</button>
+          <div style="text-align:center;font-size:10px;color:var(--waba-ink-3);margin-top:6px;">카드를 눌러 앞면 보기</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 마이페이지 카드 수집 탭 (LIGHT / DARK) -->
+  <div>
+    <div class="sec-title">2. 마이페이지 `카드 수집` 탭 프리뷰 (라이트 &amp; 다크 모드)</div>
+    <div class="grid-2">
+      <section class="page-panel">
+        <div class="tabs"><span class="tab">건강 수첩</span><span class="tab">내 활동</span><span class="tab active">카드 수집</span><span class="tab">설정</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;gap:6px;"><span class="chip active">전체 (6)</span><span class="chip">모아 (4)</span><span class="chip">보리 (2)</span><span class="chip">✦ SPECIAL (1)</span></div>
+          <span style="font-size:11px;color:var(--waba-ink-3);">총 6장 수집 · 내 1번째~6번째</span>
+        </div>
+        <div class="cards-3">
+          <div class="mini-ticket ticket-art-1"><div class="ticket-grad" style="padding:12px;"><div style="font-size:13px;font-weight:700;">병원 다녀와서 힘든 모아</div><div class="t-meta" style="font-size:10px;"><span>11.30</span><span>No. 0014</span></div></div></div>
+          <div class="mini-ticket ticket-art-2"><span class="special-badge" style="font-size:9px;padding:2px 7px;">✦ SPECIAL</span><div class="ticket-grad" style="padding:12px;"><div style="font-size:13px;font-weight:700;">햇살 아래 꿀잠 보리</div><div class="t-meta" style="font-size:10px;"><span>11.29</span><span>No. 0007</span></div></div></div>
+          <div class="ticket-back" style="width:100%;height:auto;aspect-ratio:3/4;padding:12px;border-radius:18px;">
+            <span style="font-size:10px;font-weight:800;color:var(--waba-purple-text);">No. 0003 · 뒤집힘</span>
+            <div class="quote-box" style="font-size:10px;padding:8px;">"첫 산책 후 간식 타임!"</div>
+            <button class="btn-post" style="padding:6px;font-size:10px;">원본 게시글 →</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="page-panel dark">
+        <div class="tabs"><span class="tab">건강 수첩</span><span class="tab">내 활동</span><span class="tab active">카드 수집</span><span class="tab">설정</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;gap:6px;"><span class="chip active">전체 (6)</span><span class="chip">모아 (4)</span><span class="chip">보리 (2)</span><span class="chip">✦ SPECIAL (1)</span></div>
+          <span style="font-size:11px;color:var(--waba-ink-3);">총 6장 수집 · 내 1번째~6번째</span>
+        </div>
+        <div class="cards-3">
+          <div class="mini-ticket ticket-art-1"><div class="ticket-grad" style="padding:12px;"><div style="font-size:13px;font-weight:700;">병원 다녀와서 힘든 모아</div><div class="t-meta" style="font-size:10px;"><span>11.30</span><span>No. 0014</span></div></div></div>
+          <div class="mini-ticket ticket-art-2"><span class="special-badge" style="font-size:9px;padding:2px 7px;">✦ SPECIAL</span><div class="ticket-grad" style="padding:12px;"><div style="font-size:13px;font-weight:700;">햇살 아래 꿀잠 보리</div><div class="t-meta" style="font-size:10px;"><span>11.29</span><span>No. 0007</span></div></div></div>
+          <div class="ticket-back" style="width:100%;height:auto;aspect-ratio:3/4;padding:12px;border-radius:18px;">
+            <span style="font-size:10px;font-weight:800;color:var(--waba-purple-text);">No. 0003 · 뒤집힘</span>
+            <div class="quote-box" style="font-size:10px;padding:8px;">"첫 산책 후 간식 타임!"</div>
+            <button class="btn-post" style="padding:6px;font-size:10px;">원본 게시글 →</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</body>
+</html>

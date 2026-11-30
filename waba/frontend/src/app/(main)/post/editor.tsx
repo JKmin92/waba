@@ -61,6 +61,8 @@ import {
     DRAFT_STORAGE_KEY,
 } from './editor-components/types';
 import EditorBlockList from './editor-components/EditorBlockList';
+import CardAttachModal from './editor-components/CardAttachModal';
+import { PetCardItem } from '@/interface/community.interface';
 import AutoJournalCard from './editor-components/AutoJournalCard';
 import { FullPreviewModal } from './editor-components/FeedPreviewPane';
 import PinRegistrationModal from './editor-components/PinRegistrationModal';
@@ -108,6 +110,19 @@ export default function Editor({
     // 4. In-stream Unified Blocks Flow (Clean slate: starts with 1 empty text canvas)
     const [isModeratingImages, setIsModeratingImages] = useState(false);
     const [autoFocusBlockId, setAutoFocusBlockId] = useState<string | null>(null);
+    const [cardModalOpen, setCardModalOpen] = useState(false);
+
+    const handleAttachCard = (card: PetCardItem) => {
+        setBlocks((prev) => [
+            ...prev,
+            {
+                id: `block-card-${Date.now()}`,
+                type: 'pet_card',
+                card_id: card.id,
+                card,
+            },
+        ]);
+    };
     const [blocks, setBlocks] = useState<EditorBlock[]>(() => {
         if (initialData?.blocks && initialData.blocks.length > 0) {
             return initialData.blocks;
@@ -1023,15 +1038,19 @@ export default function Editor({
             if (typeof window !== 'undefined') {
                 localStorage.removeItem(DRAFT_STORAGE_KEY);
             }
+            const targetPostId = currentPostId;
             setSavedDraft(null);
             setCurrentPostId(null);
             toaster.create({
                 title: mode === 'edit' ? '게시글이 수정되었습니다.' : '새 게시글이 발행되었습니다!',
-                description: `+${calculatedPoints.toLocaleString()}P 리워드가 적립되었습니다.`,
                 type: 'success',
             });
             setTimeout(() => {
-                router.push('/');
+                if (targetPostId) {
+                    router.replace(`/post/${encodeURIComponent(String(targetPostId))}`);
+                } else {
+                    router.replace('/');
+                }
             }, 1000);
         }
     };
@@ -1284,6 +1303,21 @@ export default function Editor({
                                     <ImageIcon size={14} />
                                     + 사진 추가
                                 </Button>
+                                <Button
+                                    size="xs"
+                                    variant="outline"
+                                    borderColor="var(--waba-purple-border)"
+                                    bg="var(--waba-purple-soft)"
+                                    color="var(--waba-purple-text)"
+                                    _hover={{ bg: 'var(--waba-card)' }}
+                                    rounded="full"
+                                    px={3.5}
+                                    fontSize="12px"
+                                    fontWeight="700"
+                                    onClick={() => setCardModalOpen(true)}
+                                >
+                                    ✦ 내 카드 첨부
+                                </Button>
                                 <Text fontSize="12px" color="var(--waba-ink-3)" px={1} display={{ base: 'none', sm: 'block' }}>
                                     사진 추가 후 클릭해 상품·반려동물 핀을 태그할 수 있어요
                                 </Text>
@@ -1415,6 +1449,7 @@ export default function Editor({
                                     bg="var(--waba-surface)"
                                     borderColor="var(--waba-line)"
                                     color="var(--waba-ink)"
+                                    _placeholder={{ color: 'var(--waba-ink-3)' }}
                                     fontSize="12px"
                                 />
                                 <Button
@@ -1510,7 +1545,7 @@ export default function Editor({
                 <Portal>
                     <Dialog.Backdrop backdropFilter="blur(10px)" bg="blackAlpha.500" />
                     <Dialog.Positioner>
-                        <Dialog.Content rounded="28px" p={6} bg="var(--waba-card)">
+                        <Dialog.Content rounded="28px" p={6} bg="var(--waba-card)" color="var(--waba-ink)" border="1px solid" borderColor="var(--waba-line)">
                             <Dialog.Header p={0} mb={4}>
                                 <Flex justify="space-between" align="center" w="100%">
                                     <Box>
@@ -1650,7 +1685,7 @@ export default function Editor({
                 <Portal>
                     <Dialog.Backdrop bg="blackAlpha.600" backdropFilter="blur(4px)" />
                     <Dialog.Positioner>
-                        <Dialog.Content rounded="24px" p={6} bg="var(--waba-card)" border="1px solid" borderColor="var(--waba-line)" maxW="360px">
+                        <Dialog.Content rounded="24px" p={6} bg="var(--waba-card)" color="var(--waba-ink)" border="1px solid" borderColor="var(--waba-line)" maxW="360px">
                             <Dialog.Header p={0} mb={2}>
                                 <Dialog.Title fontSize="16px" fontWeight="800" color="var(--waba-ink)">
                                     정말 삭제하시겠습니까?
@@ -1694,6 +1729,12 @@ export default function Editor({
                     </Dialog.Positioner>
                 </Portal>
             </Dialog.Root>
+
+            <CardAttachModal
+                open={cardModalOpen}
+                onOpenChange={setCardModalOpen}
+                onSelectCard={handleAttachCard}
+            />
         </Box>
     );
 }

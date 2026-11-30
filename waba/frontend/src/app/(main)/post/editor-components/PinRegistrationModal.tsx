@@ -106,7 +106,7 @@ export default function PinRegistrationModal({
             <Portal>
                 <Dialog.Backdrop backdropFilter="blur(10px)" bg="blackAlpha.500" />
                 <Dialog.Positioner>
-                    <Dialog.Content rounded="28px" p={6} bg="var(--waba-card)">
+                    <Dialog.Content rounded="28px" p={6} bg="var(--waba-card)" color="var(--waba-ink)" border="1px solid" borderColor="var(--waba-line)">
                         <Dialog.Header p={0} mb={4}>
                             <Flex justify="space-between" align="center" w="100%">
                                 <Dialog.Title fontSize="18px" fontWeight="800" color="var(--waba-ink)">
@@ -115,6 +115,8 @@ export default function PinRegistrationModal({
                                 <CloseButton
                                     size="sm"
                                     rounded="full"
+                                    color="var(--waba-ink)"
+                                    _hover={{ bg: 'var(--waba-surface)' }}
                                     onClick={onClose}
                                 />
                             </Flex>
@@ -186,6 +188,9 @@ export default function PinRegistrationModal({
                                                 placeholder="와바미 상품명 또는 키워드 검색 (예: 워터볼, 매트, 캣폴...)"
                                                 fontSize="13px"
                                                 rounded="full"
+                                                bg="var(--waba-surface)"
+                                                color="var(--waba-ink)"
+                                                _placeholder={{ color: 'var(--waba-ink-3)' }}
                                                 borderColor="var(--waba-line)"
                                             />
                                             <IconButton
@@ -218,13 +223,13 @@ export default function PinRegistrationModal({
                                                             justifyContent="space-between"
                                                             alignItems="center"
                                                             p={2.5}
-                                                            bg={isSelected ? 'purple.50' : 'var(--waba-surface)'}
+                                                            bg={isSelected ? 'var(--waba-purple-soft)' : 'var(--waba-surface)'}
                                                             border="1px solid"
-                                                            borderColor={isSelected ? '#6338A9' : 'transparent'}
+                                                            borderColor={isSelected ? 'var(--waba-purple-border)' : 'var(--waba-line)'}
                                                             rounded="14px"
                                                             fontSize="12px"
                                                             textAlign="left"
-                                                            _hover={{ bg: 'purple.50' }}
+                                                            _hover={{ bg: 'var(--waba-purple-soft)', borderColor: 'var(--waba-purple-border)' }}
                                                         >
                                                             <HStack gap={2.5} overflow="hidden">
                                                                 {p.thumbnail_url && (
@@ -250,7 +255,7 @@ export default function PinRegistrationModal({
                                                                 <Text fontWeight="800" color="var(--waba-purple-text)">
                                                                     {Number(p.sale_price).toLocaleString()}원
                                                                 </Text>
-                                                                {isSelected && <CheckCircle size={16} color="#6338A9" />}
+                                                                {isSelected && <CheckCircle size={16} color="var(--waba-purple-text)" />}
                                                             </HStack>
                                                         </Box>
                                                     );
@@ -273,6 +278,9 @@ export default function PinRegistrationModal({
                                                 placeholder="예: https://smartstore.naver.com/... 또는 쿠팡 링크"
                                                 fontSize="13px"
                                                 rounded="full"
+                                                bg="var(--waba-surface)"
+                                                color="var(--waba-ink)"
+                                                _placeholder={{ color: 'var(--waba-ink-3)' }}
                                                 borderColor="var(--waba-line)"
                                             />
                                             <Button
@@ -294,14 +302,14 @@ export default function PinRegistrationModal({
                                         </HStack>
 
                                         {isExternalUrlInvalid && (
-                                            <HStack gap={1.5} color="orange.600" fontSize="12px" fontWeight="600" mb={3}>
+                                            <HStack gap={1.5} color="#F59E0B" fontSize="12px" fontWeight="600" mb={3}>
                                                 <AlertCircle size={14} />
                                                 <Text>외부 링크 입력 후 &apos;URL 분석&apos;을 먼저 완료해주세요.</Text>
                                             </HStack>
                                         )}
 
                                         {parsedMetadata && !manualExternalFallback && (
-                                            <Box p={3.5} bg="purple.50/50" rounded="16px" border="1px solid" borderColor="purple.200" mb={3}>
+                                            <Box p={3.5} bg="var(--waba-purple-soft)" rounded="16px" border="1px solid" borderColor="var(--waba-purple-border)" mb={3}>
                                                 <Flex justify="space-between" align="center" mb={2}>
                                                     <HStack gap={1.5} color="var(--waba-purple-text)" fontSize="12px" fontWeight="700">
                                                         <CheckCircle2 size={15} />
@@ -363,6 +371,9 @@ export default function PinRegistrationModal({
                                                         placeholder="예: 방수 스크래치프루프 라운드 소파"
                                                         fontSize="13px"
                                                         bg="var(--waba-card)"
+                                                        color="var(--waba-ink)"
+                                                        _placeholder={{ color: 'var(--waba-ink-3)' }}
+                                                        borderColor="var(--waba-line)"
                                                         rounded="12px"
                                                     />
                                                 </Box>
@@ -384,6 +395,9 @@ export default function PinRegistrationModal({
                                                             placeholder="예: 쿠팡, 오늘의집"
                                                             fontSize="13px"
                                                             bg="var(--waba-card)"
+                                                            color="var(--waba-ink)"
+                                                            _placeholder={{ color: 'var(--waba-ink-3)' }}
+                                                            borderColor="var(--waba-line)"
                                                             rounded="12px"
                                                         />
                                                     </Box>
@@ -405,6 +419,9 @@ export default function PinRegistrationModal({
                                                             placeholder="0"
                                                             fontSize="13px"
                                                             bg="var(--waba-card)"
+                                                            color="var(--waba-ink)"
+                                                            _placeholder={{ color: 'var(--waba-ink-3)' }}
+                                                            borderColor="var(--waba-line)"
                                                             rounded="12px"
                                                         />
                                                     </Box>
@@ -439,12 +456,12 @@ export default function PinRegistrationModal({
                                                             justifyContent="space-between"
                                                             alignItems="center"
                                                             p={3}
-                                                            bg={isSelected ? 'purple.50' : 'var(--waba-surface)'}
+                                                            bg={isSelected ? 'var(--waba-purple-soft)' : 'var(--waba-surface)'}
                                                             border="1px solid"
-                                                            borderColor={isSelected ? 'purple.400' : 'transparent'}
+                                                            borderColor={isSelected ? 'var(--waba-purple-border)' : 'var(--waba-line)'}
                                                             rounded="16px"
                                                             textAlign="left"
-                                                            _hover={{ bg: 'purple.50' }}
+                                                            _hover={{ bg: 'var(--waba-purple-soft)', borderColor: 'var(--waba-purple-border)' }}
                                                         >
                                                             <HStack gap={3}>
                                                                 <UserAvatar
@@ -470,7 +487,7 @@ export default function PinRegistrationModal({
                                                                     </Text>
                                                                 </Box>
                                                             </HStack>
-                                                            {isSelected && <CheckCircle size={18} color="#6338A9" />}
+                                                            {isSelected && <CheckCircle size={18} color="var(--waba-purple-text)" />}
                                                         </Box>
                                                     );
                                                 })}
@@ -490,6 +507,9 @@ export default function PinRegistrationModal({
                                         placeholder="예: 4.8kg 아이도 흔들림 없이 편안하게 쉬어요"
                                         rounded="14px"
                                         fontSize="13px"
+                                        bg="var(--waba-surface)"
+                                        color="var(--waba-ink)"
+                                        _placeholder={{ color: 'var(--waba-ink-3)' }}
                                         borderColor="var(--waba-line)"
                                     />
                                 </Box>
@@ -502,7 +522,9 @@ export default function PinRegistrationModal({
                                     variant="outline"
                                     rounded="full"
                                     size="sm"
+                                    color="var(--waba-ink)"
                                     borderColor="var(--waba-line)"
+                                    _hover={{ bg: 'var(--waba-surface)' }}
                                     onClick={onClose}
                                 >
                                     취소

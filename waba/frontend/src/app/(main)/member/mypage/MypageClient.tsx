@@ -15,6 +15,7 @@ import { UserProfileData } from "./ProfileSection";
 import ActivitySection from "./ActivitySection";
 import ProfileEditModal from "./ProfileEditModal";
 import WithdrawAccountModal from "./WithdrawAccountModal";
+import MypageCardsTab from "./MypageCardsTab";
 import PetRegisterModal from "./PetRegisterModal";
 import PetManageAllModal from "./PetManageAllModal";
 import NotebookGroupModal from "./NotebookGroupModal";
@@ -28,7 +29,7 @@ import {
 } from "./MypageTabsContent";
 import { NotebookItem } from "../../notebook/notebook-components/types";
 
-type MypageMainTab = 'notebook' | 'activity' | 'settings';
+type MypageMainTab = 'notebook' | 'cards' | 'activity' | 'settings';
 
 export default function MypageClient() {
     const router = useRouter();
@@ -40,6 +41,7 @@ export default function MypageClient() {
             return 'activity';
         }
         if (initialTabParam === 'settings') return 'settings';
+        if (initialTabParam === 'cards') return 'cards';
         return 'notebook';
     });
 
@@ -48,6 +50,20 @@ export default function MypageClient() {
             ? (initialTabParam as 'post' | 'bookmark' | 'like' | 'draft')
             : 'post'
     );
+
+    useEffect(() => {
+        const tab = searchParams.get('tab');
+        if (tab === 'settings') {
+            setMainTab('settings');
+        } else if (tab === 'cards') {
+            setMainTab('cards');
+        } else if (tab === 'activity') {
+            setMainTab('activity');
+        } else if (tab === 'post' || tab === 'bookmark' || tab === 'like' || tab === 'draft') {
+            setMainTab('activity');
+            setActivitySubTab(tab);
+        }
+    }, [searchParams]);
 
     const [profile, setProfile] = useState<UserProfileData | null>(null);
     const [pets, setPets] = useState<Pet[]>([]);
@@ -72,6 +88,8 @@ export default function MypageClient() {
 
     const [autoJournalEnabled, setAutoJournalEnabled] = useState(true);
     const [isUpdatingAutoJournal, setIsUpdatingAutoJournal] = useState(false);
+    const [notificationEnabled, setNotificationEnabled] = useState(true);
+    const [isUpdatingNotification, setIsUpdatingNotification] = useState(false);
 
     const [loading, setLoading] = useState(true);
     const [tabLoading, setTabLoading] = useState(false);
@@ -101,6 +119,7 @@ export default function MypageClient() {
             setLoading(true);
             fetchUserProfile();
             fetchAutoJournalSetting();
+            fetchNotificationSetting();
             fetchScrappedNotebooks();
             fetchActivityTabData(activitySubTab);
             fetchReportedDeletedPosts();
@@ -110,7 +129,9 @@ export default function MypageClient() {
             loadAuthenticatedData();
         } else {
             setLoading(false);
-            openLoginModal();
+            if (initialTabParam !== 'settings') {
+                openLoginModal();
+            }
         }
 
         const handleAuthChange = () => {
@@ -123,7 +144,9 @@ export default function MypageClient() {
                 setHistories([]);
                 setJourneys([]);
                 setLoading(false);
-                openLoginModal();
+                if (searchParams.get('tab') !== 'settings') {
+                    openLoginModal();
+                }
             }
         };
 
@@ -351,6 +374,34 @@ export default function MypageClient() {
         }
     };
 
+    const fetchNotificationSetting = async () => {
+        try {
+            const res = await axiosInstance.get('/user/settings/notifications');
+            const val = res.data?.notification_enabled ?? res.data?.enabled;
+            if (typeof val === 'boolean') {
+                setNotificationEnabled(val);
+            }
+        } catch {
+            // 기본값 유지
+        }
+    };
+
+    const handleToggleNotification = async (checked: boolean) => {
+        setIsUpdatingNotification(true);
+        try {
+            await axiosInstance.patch('/user/settings/notifications', { enabled: checked });
+            setNotificationEnabled(checked);
+            toaster.create({
+                title: checked ? '전체 알림 수신이 켜졌습니다.' : '전체 알림 수신이 꺼졌습니다.',
+                type: 'success',
+            });
+        } catch {
+            toaster.create({ title: '알림 설정 변경에 실패했습니다.', type: 'error' });
+        } finally {
+            setIsUpdatingNotification(false);
+        }
+    };
+
     const handleUnscrapNotebook = async (notebookId: string | number, e: React.MouseEvent) => {
         e.stopPropagation();
         try {
@@ -494,6 +545,63 @@ export default function MypageClient() {
     };
 
     if (!loading && !profile && !isAuthenticated()) {
+        if (mainTab === 'settings') {
+            return (
+                <Box
+                    w="100%"
+                    maxW="1240px"
+                    mx="auto"
+                    px={{ base: 4, md: 6, lg: '36px' }}
+                    pt={{ base: 4, md: 6 }}
+                    pb={{ base: 10, md: '44px' }}
+                    minW={0}
+                >
+                    <VStack align="stretch" gap="16px" minW={0}>
+                        <Flex
+                            bg="var(--waba-card)"
+                            border="1px solid"
+                            borderColor="var(--waba-line)"
+                            borderRadius="20px"
+                            p={{ base: '18px', md: '22px 24px' }}
+                            align="center"
+                            justify="space-between"
+                            gap={4}
+                            flexWrap="wrap"
+                        >
+                            <Box>
+                                <Text fontSize="20px" fontWeight="800" color="var(--waba-ink)">
+                                    설정
+                                </Text>
+                                <Text fontSize="13px" color="var(--waba-ink-3)" mt="2px">
+                                    테마·알림·이용약관 및 정책을 관리할 수 있습니다.
+                                </Text>
+                            </Box>
+                            <Button
+                                size="sm"
+                                rounded="full"
+                                bg="#6338A9"
+                                color="#FFFFFF"
+                                _hover={{ bg: '#522B8F' }}
+                                px={5}
+                                onClick={openLoginModal}
+                            >
+                                로그인
+                            </Button>
+                        </Flex>
+
+                        <MypageSettingsTab
+                            isGuest
+                            onOpenLogin={openLoginModal}
+                            autoJournalEnabled={autoJournalEnabled}
+                            isUpdatingAutoJournal={isUpdatingAutoJournal}
+                            onToggleAutoJournal={handleToggleAutoJournal}
+                            onOpenEditProfile={() => {}}
+                            onLogout={() => {}}
+                        />
+                    </VStack>
+                </Box>
+            );
+        }
         return <MypageGuestView onOpenLogin={openLoginModal} />;
     }
 
@@ -745,6 +853,7 @@ export default function MypageClient() {
                     >
                         {[
                             { key: 'notebook' as const, label: '건강 수첩' },
+                            { key: 'cards' as const, label: '카드 수집' },
                             { key: 'activity' as const, label: '내 게시글 · 스크랩' },
                             { key: 'settings' as const, label: `설정 (AI 일지 ${autoJournalEnabled ? 'ON' : 'OFF'})` },
                         ].map((tab) => {
@@ -853,11 +962,18 @@ export default function MypageClient() {
                     </VStack>
                 )}
 
+                {mainTab === 'cards' && (
+                    <MypageCardsTab pets={pets} />
+                )}
+
                 {mainTab === 'settings' && (
                     <MypageSettingsTab
                         autoJournalEnabled={autoJournalEnabled}
                         isUpdatingAutoJournal={isUpdatingAutoJournal}
                         onToggleAutoJournal={handleToggleAutoJournal}
+                        notificationEnabled={notificationEnabled}
+                        isUpdatingNotification={isUpdatingNotification}
+                        onToggleNotification={handleToggleNotification}
                         onOpenEditProfile={() => setEditModalOpen(true)}
                         onLogout={handleLogout}
                         userEmail={profile?.email}

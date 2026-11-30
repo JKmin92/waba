@@ -59,6 +59,9 @@ export default function PostEditClient({ postId }: { postId: string }) {
                 if (b.type === 'text') {
                     return { type: 'text', content: b.content, format: b.format };
                 }
+                if (b.type === 'pet_card') {
+                    return { type: 'pet_card', card_id: b.card_id };
+                }
                 const imageBlock: any = {
                     type: 'image',
                     caption: b.caption || '',
@@ -117,7 +120,7 @@ export default function PostEditClient({ postId }: { postId: string }) {
             <Box minH="100vh" bg="var(--waba-bg)" display="flex" alignItems="center" justifyContent="center">
                 <VStack gap={3}>
                     <Spinner color="waba.purple" />
-                    <Text fontSize="sm" color="gray.500">게시글을 불러오는 중...</Text>
+                    <Text fontSize="sm" color="var(--waba-ink-3)">게시글을 불러오는 중...</Text>
                 </VStack>
             </Box>
         );

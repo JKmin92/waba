@@ -14,6 +14,7 @@ export default function PostRegisterPage() {
 
     const handleCreatePost = async (data: PostEditorData, draftPostId?: string) => {
         setIsSubmitting(true);
+        let didNavigate = false;
         try {
             // 1. Check Login
             if (!isAuthenticated()) {
@@ -53,6 +54,12 @@ export default function PostRegisterPage() {
                         format: b.format,
                     };
                 }
+                if (b.type === 'pet_card') {
+                    return {
+                        type: 'pet_card',
+                        card_id: b.card_id,
+                    };
+                }
                 const imageBlock: any = {
                     type: 'image',
                     caption: b.caption || '',
@@ -81,7 +88,6 @@ export default function PostRegisterPage() {
                 }
                 toaster.create({
                     title: '게시글이 성공적으로 발행되었습니다!',
-                    description: '+500P 리워드가 적립되었습니다.',
                     type: 'success',
                 });
                 const journalResult = res.data?.auto_journal_result;
@@ -95,11 +101,19 @@ export default function PostRegisterPage() {
                         type: 'success',
                     });
                 }
-                const newPostId = res.data?.postId;
+                if (res.data?.pet_card) {
+                    toaster.create({
+                        title: `✦ 새 포토카드 '${res.data.pet_card.title}'가 발급되었어요!`,
+                        description: '마이페이지 > 카드 수집 탭에서 확인할 수 있습니다.',
+                        type: 'success',
+                    });
+                }
+                const newPostId = res.data?.postId || res.data?.id || res.data?.post?.id;
+                didNavigate = true;
                 if (newPostId) {
-                    router.push(`/post/${newPostId}`);
+                    router.replace(`/post/${encodeURIComponent(String(newPostId))}`);
                 } else {
-                    router.push('/');
+                    router.replace('/');
                 }
             } else {
                 throw new Error(res.data?.message || '발행에 실패했습니다.');
@@ -111,7 +125,9 @@ export default function PostRegisterPage() {
                 type: 'error',
             });
         } finally {
-            setIsSubmitting(false);
+            if (!didNavigate) {
+                setIsSubmitting(false);
+            }
         }
     };
 
@@ -147,6 +163,12 @@ export default function PostRegisterPage() {
                         type: 'text',
                         content: b.content,
                         format: b.format,
+                    };
+                }
+                if (b.type === 'pet_card') {
+                    return {
+                        type: 'pet_card',
+                        card_id: b.card_id,
                     };
                 }
                 const imageBlock: any = {

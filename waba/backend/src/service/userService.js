@@ -60,6 +60,14 @@ export const changeUserPassword = async (userId, { currentPassword, newPassword 
     return { message: '비밀번호가 성공적으로 변경되었습니다.' };
 };
 
+export const getNotificationSetting = async (userId) => {
+    return await userModel.getNotificationSetting(userId);
+};
+
+export const updateNotificationSetting = async (userId, enabled) => {
+    return await userModel.updateNotificationSetting(userId, Boolean(enabled));
+};
+
 export const withdrawUser = async (userId, { currentPassword, confirmText, deleteContent = false, reason = null } = {}) => {
     const user = await userModel.getUserForWithdraw(userId);
     if (!user) {

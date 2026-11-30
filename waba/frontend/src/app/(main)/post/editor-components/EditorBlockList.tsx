@@ -133,6 +133,62 @@ export default function EditorBlockList({
                     );
                 }
 
+                if (block.type === 'pet_card') {
+                    return (
+                        <Box
+                            key={block.id}
+                            my={3}
+                            p={3.5}
+                            borderRadius="20px"
+                            bg="var(--waba-surface)"
+                            border="1px solid"
+                            borderColor="var(--waba-purple-border)"
+                            position="relative"
+                        >
+                            <Flex align="center" justify="space-between" gap={3}>
+                                <HStack gap={3} minW={0}>
+                                    {block.card?.image_url && (
+                                        <Image
+                                            src={block.card.image_url}
+                                            alt={block.card.title || '포토카드'}
+                                            w="54px"
+                                            h="72px"
+                                            borderRadius="12px"
+                                            objectFit="cover"
+                                            flexShrink={0}
+                                        />
+                                    )}
+                                    <Box minW={0}>
+                                        <Text fontSize="11px" fontWeight="800" color="var(--waba-purple-text)">
+                                            ✦ 첨부된 포토카드 {block.card?.card_number ? `No. ${block.card.card_number}` : `#${block.card_id}`}
+                                        </Text>
+                                        <Text fontSize="14px" fontWeight="700" color="var(--waba-ink)" lineClamp={1} mt={0.5}>
+                                            {block.card?.title || '반려동물 포토카드'}
+                                        </Text>
+                                        {block.card?.event_date && (
+                                            <Text fontSize="11.5px" color="var(--waba-ink-3)" mt={0.5}>
+                                                {block.card.event_date.slice(0, 10).replace(/-/g, '.')}
+                                                {block.card.location_label ? ` · ${block.card.location_label}` : ''}
+                                            </Text>
+                                        )}
+                                    </Box>
+                                </HStack>
+                                <Button
+                                    size="xs"
+                                    variant="outline"
+                                    borderRadius="full"
+                                    borderColor="red.300"
+                                    color="red.500"
+                                    flexShrink={0}
+                                    onClick={() => onRemoveImageBlock(block.id)}
+                                >
+                                    제거
+                                </Button>
+                            </Flex>
+                        </Box>
+                    );
+                }
+
                 if (block.type === 'image') {
                     return (
                         <Box key={block.id} my={4}>
@@ -161,8 +217,10 @@ export default function EditorBlockList({
                                     position="absolute"
                                     top={4}
                                     left={4}
-                                    bg="rgba(255, 255, 255, 0.92)"
+                                    bg="var(--waba-glass-btn)"
                                     backdropFilter="blur(8px)"
+                                    border="1px solid"
+                                    borderColor="var(--waba-line)"
                                     color="var(--waba-ink)"
                                     fontSize="11px"
                                     fontWeight="700"
@@ -235,7 +293,8 @@ export default function EditorBlockList({
                                                     left={isRightArea ? 'auto' : isLeftArea ? '0' : '50%'}
                                                     right={isRightArea ? '0' : 'auto'}
                                                     transform={!isRightArea && !isLeftArea ? 'translateX(-50%)' : 'none'}
-                                                    bg="rgba(255, 255, 255, 0.96)"
+                                                    bg="var(--waba-card)"
+                                                    color="var(--waba-ink)"
                                                     backdropFilter="blur(16px)"
                                                     p={3.5}
                                                     rounded="18px"
@@ -277,8 +336,8 @@ export default function EditorBlockList({
                                                         <CloseButton
                                                             size="2xs"
                                                             rounded="full"
-                                                            color="gray.400"
-                                                            _hover={{ color: 'red.500', bg: 'rgba(239, 68, 68, 0.12)' }}
+                                                            color="var(--waba-ink-3)"
+                                                            _hover={{ color: 'red.500', bg: 'rgba(239, 68, 68, 0.14)' }}
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
                                                                 onSetActivePinId(null);
@@ -304,9 +363,9 @@ export default function EditorBlockList({
                                                         w="100%"
                                                         mt={1.5}
                                                         variant="subtle"
-                                                        color="red.600"
+                                                        color="red.500"
                                                         bg="rgba(239, 68, 68, 0.12)"
-                                                        _hover={{ bg: 'red.100' }}
+                                                        _hover={{ bg: 'rgba(239, 68, 68, 0.22)' }}
                                                         rounded="full"
                                                         fontSize="11px"
                                                         fontWeight="700"
@@ -389,9 +448,9 @@ export default function EditorBlockList({
                                             return (
                                                 <HStack
                                                     key={pin.pin_id}
-                                                    bg={isSelected ? 'purple.50' : 'white'}
+                                                    bg={isSelected ? 'var(--waba-purple-soft)' : 'var(--waba-surface)'}
                                                     border="1px solid"
-                                                    borderColor={isSelected ? 'purple.300' : 'var(--waba-line)'}
+                                                    borderColor={isSelected ? 'var(--waba-purple-border)' : 'var(--waba-line)'}
                                                     px={2.5}
                                                     py={1}
                                                     rounded="full"
@@ -401,7 +460,7 @@ export default function EditorBlockList({
                                                     cursor="pointer"
                                                     transition="all 0.15s ease"
                                                     boxShadow="xs"
-                                                    _hover={{ borderColor: 'purple.300', bg: 'purple.50' }}
+                                                    _hover={{ borderColor: 'var(--waba-purple-border)', bg: 'var(--waba-purple-soft)' }}
                                                     onClick={() => onSetActivePinId(isSelected ? null : pin.pin_id)}
                                                 >
                                                     <Box
@@ -425,8 +484,8 @@ export default function EditorBlockList({
                                                     <CloseButton
                                                         size="2xs"
                                                         rounded="full"
-                                                        color="gray.400"
-                                                        _hover={{ color: 'red.500', bg: 'red.100' }}
+                                                        color="var(--waba-ink-3)"
+                                                        _hover={{ color: 'red.500', bg: 'rgba(239, 68, 68, 0.14)' }}
                                                         onClick={(e) => {
                                                             e.stopPropagation();
                                                             onRemovePinFromImage(block.id, pin.pin_id, e);
@@ -447,7 +506,8 @@ export default function EditorBlockList({
                                     onChange={(e) => onUpdateImageCaption(block.id, e.target.value)}
                                     placeholder="• 사진에 대한 캡션을 입력하세요..."
                                     fontSize="13px"
-                                    color="var(--waba-ink-3)"
+                                    color="var(--waba-ink)"
+                                    _placeholder={{ color: 'var(--waba-ink-3)' }}
                                     border="none"
                                     outline="none"
                                     px={0}

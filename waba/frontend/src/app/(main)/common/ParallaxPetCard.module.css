@@ -1,0 +1,301 @@
+@keyframes wabaBeamSpin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes wabaSilkSweep {
+    0% {
+        transform: translateX(-160%) skewX(-22deg);
+        opacity: 0;
+    }
+    6% {
+        opacity: 1;
+    }
+    28% {
+        transform: translateX(240%) skewX(-22deg);
+        opacity: 1;
+    }
+    30%,
+    100% {
+        transform: translateX(240%) skewX(-22deg);
+        opacity: 0;
+    }
+}
+
+@keyframes wabaOpalDrift {
+    0% {
+        background-position: 0% 50%;
+    }
+    50% {
+        background-position: 100% 50%;
+    }
+    100% {
+        background-position: 0% 50%;
+    }
+}
+
+.cardSurface {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 26px;
+    overflow: hidden;
+    clip-path: inset(0 round 26px);
+    isolation: isolate;
+}
+
+/* 2px integer-width masked Border Beam overlay — prevents subpixel & nested-overflow dropout during 3D hover tilt */
+.beamRing {
+    position: absolute;
+    inset: 0;
+    border-radius: 26px;
+    padding: 2px;
+    pointer-events: none;
+    z-index: 5;
+    overflow: hidden;
+    -webkit-mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+}
+
+.lavenderBeamFrame,
+.crystalBeamFrame,
+.opalBeamFrame {
+    background: rgba(255, 255, 255, 0.16);
+}
+
+.goldBeamFrame {
+    background: rgba(212, 175, 106, 0.34);
+}
+
+.lavenderBeamFrame::before,
+.crystalBeamFrame::before,
+.opalBeamFrame::before,
+.goldBeamFrame::before {
+    content: '';
+    position: absolute;
+    inset: -80%;
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* 86~89: Single razor-sharp silver-lavender comet on quiet dark rim */
+.lavenderBeamFrame::before {
+    background: conic-gradient(
+        from 0deg,
+        transparent 0deg 285deg,
+        rgba(169, 132, 238, 0.22) 310deg,
+        rgba(226, 212, 255, 0.92) 344deg,
+        #FFFFFF 354deg,
+        transparent 360deg
+    );
+    animation: wabaBeamSpin 5.6s linear infinite;
+}
+
+/* 90~93: Dual opposing crystal ice-silver beams */
+.crystalBeamFrame::before {
+    background: conic-gradient(
+        from 0deg,
+        transparent 0deg 118deg,
+        rgba(216, 194, 255, 0.2) 138deg,
+        rgba(224, 242, 254, 0.88) 166deg,
+        #FFFFFF 176deg,
+        transparent 182deg 298deg,
+        rgba(216, 194, 255, 0.2) 318deg,
+        rgba(224, 242, 254, 0.88) 346deg,
+        #FFFFFF 356deg,
+        transparent 360deg
+    );
+    animation: wabaBeamSpin 5.2s linear infinite;
+}
+
+/* 94~97: Dual opposing milky mother-of-pearl opal beams */
+.opalBeamFrame::before {
+    background: conic-gradient(
+        from 0deg,
+        transparent 0deg 114deg,
+        rgba(255, 228, 230, 0.28) 134deg,
+        rgba(224, 242, 254, 0.72) 156deg,
+        rgba(233, 213, 255, 0.9) 170deg,
+        #FFFFFF 177deg,
+        transparent 183deg 294deg,
+        rgba(255, 228, 230, 0.28) 314deg,
+        rgba(224, 242, 254, 0.72) 336deg,
+        rgba(233, 213, 255, 0.9) 350deg,
+        #FFFFFF 357deg,
+        transparent 360deg
+    );
+    animation: wabaBeamSpin 4.8s linear infinite;
+}
+
+/* 98~100: Dual opposing warm champagne-gold beams */
+.goldBeamFrame::before {
+    background: conic-gradient(
+        from 0deg,
+        transparent 0deg 114deg,
+        rgba(197, 160, 89, 0.26) 136deg,
+        rgba(239, 224, 188, 0.88) 165deg,
+        #FFFFFF 176deg,
+        transparent 182deg 294deg,
+        rgba(197, 160, 89, 0.26) 316deg,
+        rgba(239, 224, 188, 0.88) 345deg,
+        #FFFFFF 356deg,
+        transparent 360deg
+    );
+    animation: wabaBeamSpin 4.4s linear infinite;
+}
+
+/* Subtle optical textures */
+.brushedSatin {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    mix-blend-mode: overlay;
+    background-image: repeating-linear-gradient(
+        125deg,
+        transparent 0px,
+        transparent 3px,
+        rgba(255, 255, 255, 0.08) 3px,
+        rgba(255, 255, 255, 0.08) 4px
+    );
+}
+
+.crystalRefract {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    mix-blend-mode: soft-light;
+    background-image:
+        repeating-linear-gradient(
+            135deg,
+            transparent 0px,
+            transparent 10px,
+            rgba(255, 255, 255, 0.1) 10px,
+            rgba(255, 255, 255, 0.1) 11px
+        ),
+        repeating-linear-gradient(
+            -45deg,
+            transparent 0px,
+            transparent 14px,
+            rgba(224, 242, 254, 0.06) 14px,
+            rgba(224, 242, 254, 0.06) 15px
+        );
+    transition: background-position 0.2s ease-out;
+}
+
+.cardSurface[data-hovered='true'] .crystalRefract {
+    background-position:
+        calc((var(--px, 50%) - 50%) * 0.12) calc((var(--py, 50%) - 50%) * 0.12),
+        calc((var(--px, 50%) - 50%) * -0.1) calc((var(--py, 50%) - 50%) * 0.1);
+}
+
+.opalSheen {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    background: linear-gradient(
+        125deg,
+        transparent 14%,
+        rgba(235, 222, 255, 0.22) 34%,
+        rgba(214, 238, 255, 0.2) 50%,
+        rgba(255, 232, 224, 0.18) 66%,
+        transparent 86%
+    );
+    background-size: 260% 260%;
+    animation: wabaOpalDrift 7s ease-in-out infinite;
+}
+
+.cardSurface[data-hovered='true'] .opalSheen {
+    animation: none;
+    background-position: var(--bg-x, 50%) var(--bg-y, 50%);
+}
+
+.champagneSheen {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    background: linear-gradient(
+        125deg,
+        transparent 16%,
+        rgba(230, 207, 160, 0.22) 38%,
+        rgba(255, 248, 230, 0.28) 50%,
+        rgba(197, 160, 89, 0.18) 62%,
+        transparent 84%
+    );
+    background-size: 260% 260%;
+    animation: wabaOpalDrift 6.4s ease-in-out infinite;
+}
+
+.cardSurface[data-hovered='true'] .champagneSheen {
+    animation: none;
+    background-position: var(--bg-x, 50%) var(--bg-y, 50%);
+}
+
+/* Soft gallery silk light sweeps */
+.silkSweep,
+.goldSilkSweep {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.silkSweep::after {
+    content: '';
+    position: absolute;
+    top: -15%;
+    bottom: -15%;
+    left: 0;
+    width: 44%;
+    background: linear-gradient(
+        105deg,
+        transparent 15%,
+        rgba(255, 255, 255, 0.05) 36%,
+        rgba(255, 255, 255, 0.22) 50%,
+        rgba(255, 255, 255, 0.05) 64%,
+        transparent 85%
+    );
+    animation: wabaSilkSweep var(--sweep-duration, 6.8s) ease-in-out infinite;
+}
+
+.goldSilkSweep::after {
+    content: '';
+    position: absolute;
+    top: -15%;
+    bottom: -15%;
+    left: 0;
+    width: 46%;
+    background: linear-gradient(
+        105deg,
+        transparent 15%,
+        rgba(230, 207, 160, 0.08) 36%,
+        rgba(255, 250, 238, 0.28) 50%,
+        rgba(230, 207, 160, 0.08) 64%,
+        transparent 85%
+    );
+    animation: wabaSilkSweep 5.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lavenderBeamFrame::before,
+    .crystalBeamFrame::before,
+    .opalBeamFrame::before,
+    .goldBeamFrame::before,
+    .opalSheen,
+    .champagneSheen,
+    .silkSweep::after,
+    .goldSilkSweep::after {
+        animation: none !important;
+    }
+}

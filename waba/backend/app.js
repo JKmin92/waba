@@ -11,6 +11,9 @@ import searchRoutes from './src/routes/searchRoutes.js';
 import publicRoutes from './src/routes/publicRoutes.js';
 import notebookRoutes from './src/routes/notebookRoutes.js';
 import adminRoutes from './src/routes/adminRoutes.js';
+import notificationRoutes from './src/routes/notificationRoutes.js';
+import qnaRoutes from './src/routes/qnaRoutes.js';
+import petCardRoutes from './src/routes/petCardRoutes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,6 +43,9 @@ app.use('/api/search', searchRoutes);
 app.use('/api/public', publicRoutes);
 app.use('/api/notebooks', notebookRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/qna', qnaRoutes);
+app.use('/api/pet-cards', petCardRoutes);
 
 app.use((err, req, res, next) => {
     console.error('🔥 Server Error:', err);

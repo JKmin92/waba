@@ -15,7 +15,6 @@ import {
     HStack,
     IconButton,
     Image,
-    Input,
     Separator,
     Spinner,
     Stack,
@@ -23,8 +22,6 @@ import {
     VStack,
 } from '@chakra-ui/react';
 import {
-    Search as SearchIcon,
-    X,
     Bookmark,
     Heart,
     ShoppingCart,
@@ -35,7 +32,6 @@ import {
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import axiosInstance from '@/utils/api';
-import Header from '../common/Header';
 import { PostDetail, Product } from '@/interface';
 import { toaster } from '@/components/ui/toaster';
 
@@ -62,7 +58,6 @@ export default function SearchClient() {
     const initialSpecies = (searchParams.get('species') as PetFilterType) || 'all';
     const initialSort = (searchParams.get('sort') as SortType) || 'relevance';
 
-    const [searchInput, setSearchInput] = useState(initialQuery);
     const [activeTab, setActiveTab] = useState<SearchTabType>(initialType);
     const [activeSpecies, setActiveSpecies] = useState<PetFilterType>(initialSpecies);
     const [activeSort, setActiveSort] = useState<SortType>(initialSort);
@@ -70,11 +65,6 @@ export default function SearchClient() {
     const [loading, setLoading] = useState(false);
     const [posts, setPosts] = useState<PostDetail[]>([]);
     const [products, setProducts] = useState<Product[]>([]);
-
-    // Sync input with URL search param
-    useEffect(() => {
-        setSearchInput(initialQuery);
-    }, [initialQuery]);
 
     // Fetch search results
     useEffect(() => {
@@ -180,8 +170,8 @@ export default function SearchClient() {
         product: products.length,
     };
 
-    const handleSearchSubmit = (newTerm?: string) => {
-        const queryToUse = newTerm !== undefined ? newTerm.trim() : searchInput.trim();
+    const handleSearchSubmit = (newTerm: string) => {
+        const queryToUse = newTerm.trim();
         if (!queryToUse) return;
 
         const params = new URLSearchParams();
@@ -191,13 +181,6 @@ export default function SearchClient() {
         if (activeSort !== 'relevance') params.set('sort', activeSort);
 
         router.push(`/search?${params.toString()}`);
-    };
-
-    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            handleSearchSubmit();
-        }
     };
 
     const updateFilterParams = (updates: { type?: SearchTabType; species?: PetFilterType; sort?: SortType }) => {
@@ -219,103 +202,12 @@ export default function SearchClient() {
     };
 
     return (
-        <Box minH="100vh" bg="#FAFAFC">
-            <Header />
+        <Box minH="100vh" bg="var(--waba-bg)" color="var(--waba-ink)">
 
-            <Container maxW="1280px" pt={{ base: 24, md: 28 }} pb={20} px={{ base: 4, md: 8 }}>
-                {/* 1. 상단 검색어 요약 및 검색 입력창 */}
-                <Box mb={8}>
-                    <Flex
-                        direction={{ base: 'column', md: 'row' }}
-                        align={{ base: 'stretch', md: 'center' }}
-                        justify="space-between"
-                        gap={4}
-                    >
-                        <Box>
-                            <HStack gap={2} mb={1}>
-                                <Text fontSize="12px" fontWeight="700" color="waba.purple" bg="#F3EFFF" px={2.5} py={0.5} rounded="full">
-                                    통합 검색 결과
-                                </Text>
-                            </HStack>
-                            <Heading fontSize={{ base: '22px', md: '28px' }} fontWeight="800" color="waba.charcoal">
-                                {initialQuery ? (
-                                    <>
-                                        &apos;{initialQuery}&apos; 검색 결과{' '}
-                                        <Text as="span" color="waba.purple" fontWeight="800">
-                                            (총 {counts.all}개)
-                                        </Text>
-                                    </>
-                                ) : (
-                                    '원하는 공간과 아이템을 검색해보세요'
-                                )}
-                            </Heading>
-                        </Box>
-
-                        {/* 상단 검색바 인풋 */}
-                        <Flex
-                            align="center"
-                            bg="white"
-                            border="1px solid"
-                            borderColor="waba.border"
-                            rounded="full"
-                            px={4}
-                            py={2}
-                            w={{ base: 'full', md: '420px' }}
-                            boxShadow="0 2px 10px rgba(0, 0, 0, 0.03)"
-                            _focusWithin={{ borderColor: 'waba.purple', boxShadow: '0 0 0 3px rgba(123, 92, 250, 0.15)' }}
-                            transition="all 0.2s"
-                        >
-                            <Box color="waba.purple" mr={2.5} flexShrink={0}>
-                                <SearchIcon size={18} strokeWidth={2.5} />
-                            </Box>
-                            <Input
-                                value={searchInput}
-                                onChange={(e) => setSearchInput(e.target.value)}
-                                onKeyDown={handleKeyDown}
-                                placeholder="반려동물 용품, 인테리어 꿀팁 재검색"
-                                variant="flushed"
-                                borderBottom="none"
-                                _focus={{ borderBottom: 'none' }}
-                                fontSize="14px"
-                                fontWeight="500"
-                                color="waba.charcoal"
-                                _placeholder={{ color: 'waba.faint' }}
-                                px={0}
-                                h="auto"
-                            />
-                            {searchInput && (
-                                <Box
-                                    as="button"
-                                    onClick={() => setSearchInput('')}
-                                    color="waba.faint"
-                                    _hover={{ color: 'waba.charcoal' }}
-                                    p={1}
-                                    cursor="pointer"
-                                    flexShrink={0}
-                                >
-                                    <X size={14} />
-                                </Box>
-                            )}
-                            <Button
-                                size="xs"
-                                bg="waba.purple"
-                                color="white"
-                                rounded="full"
-                                px={3}
-                                ml={2}
-                                fontWeight="700"
-                                _hover={{ bg: 'purple.600' }}
-                                onClick={() => handleSearchSubmit()}
-                            >
-                                검색
-                            </Button>
-                        </Flex>
-                    </Flex>
-                </Box>
-
+            <Container maxW="1280px" pt={{ base: 6, md: 8 }} pb={20} px={{ base: 4, md: 8 }}>
                 {/* 2. 상단 탭 바 (통합검색 | 공간·룩북 | 제품·아이템) */}
-                <Box borderBottom="1px solid" borderColor="waba.border" mb={6}>
-                    <Flex gap={{ base: 4, md: 8 }} overflowX="auto" pb={0}>
+                <Box borderBottom="1px solid" borderColor="var(--waba-line)" mb={6}>
+                    <Flex gap={{ base: 4, md: 8 }} overflowX="auto" overflowY="hidden" pb={0} css={{ scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' } }}>
                         {[
                             { id: 'all', label: '통합검색', count: counts.all },
                             { id: 'post', label: '공간·게시글', count: counts.post },
@@ -336,7 +228,7 @@ export default function SearchClient() {
                                         <Text
                                             fontSize={{ base: '14px', md: '16px' }}
                                             fontWeight={active ? '800' : '600'}
-                                            color={active ? 'waba.charcoal' : 'waba.muted'}
+                                            color={active ? 'var(--waba-ink)' : 'var(--waba-ink-2)'}
                                             transition="color 0.15s"
                                         >
                                             {tab.label}
@@ -344,8 +236,8 @@ export default function SearchClient() {
                                         <Text
                                             fontSize="12px"
                                             fontWeight="700"
-                                            color={active ? 'waba.purple' : 'waba.faint'}
-                                            bg={active ? '#F3EFFF' : 'waba.subtle'}
+                                            color={active ? '#6338A9' : 'var(--waba-ink-3)'}
+                                            bg={active ? 'var(--waba-purple-soft)' : 'var(--waba-surface)'}
                                             px={2}
                                             py={0.5}
                                             rounded="full"
@@ -356,11 +248,11 @@ export default function SearchClient() {
                                     {active && (
                                         <Box
                                             position="absolute"
-                                            bottom="-1px"
+                                            bottom="0"
                                             left={0}
                                             right={0}
                                             h="2.5px"
-                                            bg="waba.purple"
+                                            bg="#6338A9"
                                             rounded="full"
                                         />
                                     )}
@@ -379,7 +271,13 @@ export default function SearchClient() {
                     mb={8}
                 >
                     {/* 반려동물 종 필터 칩 */}
-                    <HStack gap={2} overflowX="auto" py={1}>
+                    <HStack
+                        gap={2}
+                        overflowX="auto"
+                        overflowY="hidden"
+                        py={1}
+                        css={{ scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' } }}
+                    >
                         {[
                             { id: 'all', label: '전체' },
                             { id: 'cat', label: '고양이 🐱' },
@@ -397,12 +295,12 @@ export default function SearchClient() {
                                     rounded="full"
                                     fontSize="12px"
                                     fontWeight={active ? '700' : '600'}
-                                    bg={active ? 'waba.purple' : 'white'}
-                                    color={active ? 'white' : 'waba.charcoal'}
+                                    bg={active ? '#6338A9' : 'var(--waba-card)'}
+                                    color={active ? '#FFFFFF' : 'var(--waba-ink)'}
                                     border="1px solid"
-                                    borderColor={active ? 'waba.purple' : 'waba.border'}
+                                    borderColor={active ? '#6338A9' : 'var(--waba-line)'}
                                     boxShadow={active ? '0 2px 8px rgba(123, 92, 250, 0.25)' : 'none'}
-                                    _hover={{ opacity: 0.95, bg: active ? 'waba.purple' : 'waba.subtle' }}
+                                    _hover={{ opacity: 0.95, bg: active ? '#522B8F' : 'var(--waba-surface)' }}
                                     transition="all 0.15s"
                                     flexShrink={0}
                                 >
@@ -429,8 +327,8 @@ export default function SearchClient() {
                                     py={1}
                                     fontSize="12px"
                                     fontWeight={active ? '700' : '500'}
-                                    color={active ? 'waba.charcoal' : 'waba.faint'}
-                                    _hover={{ color: 'waba.charcoal' }}
+                                    color={active ? 'var(--waba-ink)' : 'var(--waba-ink-3)'}
+                                    _hover={{ color: 'var(--waba-ink)' }}
                                     cursor="pointer"
                                 >
                                     {sortItem.label}
@@ -444,8 +342,8 @@ export default function SearchClient() {
                 {loading ? (
                     <Flex justify="center" align="center" minH="300px" py={12}>
                         <VStack gap={3}>
-                            <Spinner size="lg" color="waba.purple" />
-                            <Text fontSize="13px" color="waba.faint">
+                            <Spinner size="lg" color="var(--waba-purple-text)" />
+                            <Text fontSize="13px" color="var(--waba-ink-3)">
                                 검색 결과를 불러오는 중입니다...
                             </Text>
                         </VStack>
@@ -453,10 +351,10 @@ export default function SearchClient() {
                 ) : counts.all === 0 ? (
                     /* 5. 검색 결과 없음 (Empty State) */
                     <Box
-                        bg="white"
+                        bg="var(--waba-card)"
                         rounded="3xl"
                         border="1px solid"
-                        borderColor="waba.border"
+                        borderColor="var(--waba-line)"
                         p={{ base: 8, md: 16 }}
                         textAlign="center"
                         my={4}
@@ -467,8 +365,8 @@ export default function SearchClient() {
                             mx="auto"
                             mb={4}
                             rounded="2xl"
-                            bg="#F3EFFF"
-                            color="waba.purple"
+                            bg="var(--waba-purple-soft)"
+                            color="var(--waba-purple-text)"
                             display="flex"
                             alignItems="center"
                             justifyContent="center"
@@ -476,16 +374,16 @@ export default function SearchClient() {
                         >
                             🐾
                         </Box>
-                        <Heading fontSize={{ base: '18px', md: '22px' }} fontWeight="800" color="waba.charcoal" mb={2}>
+                        <Heading fontSize={{ base: '18px', md: '22px' }} fontWeight="800" color="var(--waba-ink)" mb={2}>
                             &apos;{initialQuery}&apos;에 대한 검색 결과가 없습니다
                         </Heading>
-                        <Text fontSize="14px" color="waba.muted" maxW="440px" mx="auto" mb={8} lineHeight="1.6">
+                        <Text fontSize="14px" color="var(--waba-ink-2)" maxW="440px" mx="auto" mb={8} lineHeight="1.6">
                             단어의 철자가 정확한지 확인하시거나, 더 일반적인 검색어를 입력해 보세요.
                         </Text>
 
                         {/* 추천 인기 검색어 태그 칩 */}
                         <Box maxW="560px" mx="auto">
-                            <Text fontSize="12px" fontWeight="700" color="waba.faint" mb={3} textTransform="uppercase">
+                            <Text fontSize="12px" fontWeight="700" color="var(--waba-ink-3)" mb={3} textTransform="uppercase">
                                 집사들이 자주 찾는 추천 검색어
                             </Text>
                             <Flex wrap="wrap" justify="center" gap={2}>
@@ -494,7 +392,6 @@ export default function SearchClient() {
                                         key={tag}
                                         as="button"
                                         onClick={() => {
-                                            setSearchInput(tag);
                                             handleSearchSubmit(tag);
                                         }}
                                         px={3.5}
@@ -502,9 +399,9 @@ export default function SearchClient() {
                                         rounded="full"
                                         fontSize="12px"
                                         fontWeight="600"
-                                        bg="waba.subtle"
-                                        color="waba.charcoal"
-                                        _hover={{ bg: '#EAEAEF', color: 'waba.purple' }}
+                                        bg="var(--waba-surface)"
+                                        color="var(--waba-ink)"
+                                        _hover={{ bg: 'var(--waba-surface)', color: '#6338A9' }}
                                         transition="all 0.15s"
                                         cursor="pointer"
                                     >
@@ -524,10 +421,10 @@ export default function SearchClient() {
                             <Box>
                                 <Flex align="center" justify="space-between" mb={4}>
                                     <HStack gap={2}>
-                                        <Heading fontSize={{ base: '18px', md: '20px' }} fontWeight="800" color="waba.charcoal">
+                                        <Heading fontSize={{ base: '18px', md: '20px' }} fontWeight="800" color="var(--waba-ink)">
                                             연관 추천 제품
                                         </Heading>
-                                        <Text fontSize="13px" fontWeight="700" color="waba.purple" bg="#F3EFFF" px={2} py={0.5} rounded="full">
+                                        <Text fontSize="13px" fontWeight="700" color="var(--waba-purple-text)" bg="var(--waba-purple-soft)" px={2} py={0.5} rounded="full">
                                             {products.length}
                                         </Text>
                                     </HStack>
@@ -535,8 +432,8 @@ export default function SearchClient() {
                                         <Button
                                             size="xs"
                                             variant="ghost"
-                                            color="waba.muted"
-                                            _hover={{ color: 'waba.purple' }}
+                                            color="var(--waba-ink-2)"
+                                            _hover={{ color: '#6338A9' }}
                                             onClick={() => updateFilterParams({ type: 'product' })}
                                         >
                                             전체보기 <ArrowUpRight size={13} />
@@ -562,22 +459,22 @@ export default function SearchClient() {
                                         return (
                                             <Box
                                                 key={prod.id}
-                                                bg="white"
+                                                bg="var(--waba-card)"
                                                 rounded="2xl"
                                                 border="1px solid"
-                                                borderColor="waba.border"
+                                                borderColor="var(--waba-line)"
                                                 overflow="hidden"
                                                 transition="all 0.2s cubic-bezier(0.4, 0, 0.2, 1)"
                                                 _hover={{
                                                     transform: 'translateY(-4px)',
                                                     boxShadow: '0 12px 32px -4px rgba(123, 92, 250, 0.12), 0 4px 12px -2px rgba(26, 26, 30, 0.06)',
-                                                    borderColor: 'waba.purple',
+                                                    borderColor: '#6338A9',
                                                 }}
                                                 display="flex"
                                                 flexDirection="column"
                                             >
                                                 {/* 썸네일 */}
-                                                <Box position="relative" w="full" pt="100%" bg="#F4F4F6" overflow="hidden">
+                                                <Box position="relative" w="full" pt="100%" bg="var(--waba-surface)" overflow="hidden">
                                                     <Image
                                                         src={prod.thumbnail_url || ''}
                                                         alt={prod.name}
@@ -596,7 +493,7 @@ export default function SearchClient() {
                                                         left={2.5}
                                                         bg="rgba(26, 26, 30, 0.85)"
                                                         backdropFilter="blur(6px)"
-                                                        color="white"
+                                                        color="#FFFFFF"
                                                         fontSize="10px"
                                                         fontWeight="800"
                                                         px={2}
@@ -609,13 +506,13 @@ export default function SearchClient() {
 
                                                 {/* 제품 정보 */}
                                                 <Box p={3.5} display="flex" flexDirection="column" flex="1">
-                                                    <Text fontSize="11px" fontWeight="700" color="waba.faint" mb={1}>
+                                                    <Text fontSize="11px" fontWeight="700" color="var(--waba-ink-3)" mb={1}>
                                                         WABAMI
                                                     </Text>
                                                     <Text
                                                         fontSize="13px"
                                                         fontWeight="700"
-                                                        color="waba.charcoal"
+                                                        color="var(--waba-ink)"
                                                         lineHeight="1.4"
                                                         mb={2}
                                                         overflow="hidden"
@@ -627,7 +524,7 @@ export default function SearchClient() {
 
                                                     <Box mt="auto">
                                                         {prod.original_price && prod.original_price > prod.sale_price && (
-                                                            <Text fontSize="11px" color="waba.faint" textDecoration="line-through">
+                                                            <Text fontSize="11px" color="var(--waba-ink-3)" textDecoration="line-through">
                                                                 {prod.original_price.toLocaleString()}원
                                                             </Text>
                                                         )}
@@ -638,7 +535,7 @@ export default function SearchClient() {
                                                                         {discountPercent}%
                                                                     </Text>
                                                                 )}
-                                                                <Text fontSize="15px" fontWeight="800" color="waba.charcoal">
+                                                                <Text fontSize="15px" fontWeight="800" color="var(--waba-ink)">
                                                                     {prod.sale_price.toLocaleString()}원
                                                                 </Text>
                                                             </HStack>
@@ -646,9 +543,9 @@ export default function SearchClient() {
                                                                 aria-label="장바구니 담기"
                                                                 size="xs"
                                                                 rounded="full"
-                                                                bg="waba.subtle"
-                                                                color="waba.charcoal"
-                                                                _hover={{ bg: 'waba.purple', color: 'white' }}
+                                                                bg="var(--waba-surface)"
+                                                                color="var(--waba-ink)"
+                                                                _hover={{ bg: '#6338A9', color: 'white' }}
                                                                 onClick={(e) => {
                                                                     e.stopPropagation();
                                                                     toaster.create({ title: '장바구니에 상품이 담겼습니다.', type: 'success' });
@@ -667,7 +564,7 @@ export default function SearchClient() {
                         )}
 
                         {activeTab === 'all' && products.length > 0 && sortedPosts.length > 0 && (
-                            <Separator borderColor="waba.border" />
+                            <Separator borderColor="var(--waba-line)" />
                         )}
 
                         {/* ───────────────────────────────────────────────────────────── */}
@@ -677,10 +574,10 @@ export default function SearchClient() {
                             <Box>
                                 <Flex align="center" justify="space-between" mb={4}>
                                     <HStack gap={2}>
-                                        <Heading fontSize={{ base: '18px', md: '20px' }} fontWeight="800" color="waba.charcoal">
+                                        <Heading fontSize={{ base: '18px', md: '20px' }} fontWeight="800" color="var(--waba-ink)">
                                             연관 공간 & 룩북 스냅
                                         </Heading>
-                                        <Text fontSize="13px" fontWeight="700" color="waba.purple" bg="#F3EFFF" px={2} py={0.5} rounded="full">
+                                        <Text fontSize="13px" fontWeight="700" color="var(--waba-purple-text)" bg="var(--waba-purple-soft)" px={2} py={0.5} rounded="full">
                                             {sortedPosts.length}
                                         </Text>
                                     </HStack>
@@ -712,16 +609,16 @@ export default function SearchClient() {
                                         return (
                                             <Box
                                                 key={item.post.id}
-                                                bg="white"
+                                                bg="var(--waba-card)"
                                                 rounded="2xl"
                                                 border="1px solid"
-                                                borderColor="waba.border"
+                                                borderColor="var(--waba-line)"
                                                 overflow="hidden"
                                                 transition="all 0.2s cubic-bezier(0.4, 0, 0.2, 1)"
                                                 _hover={{
                                                     transform: 'translateY(-4px)',
                                                     boxShadow: '0 12px 32px -4px rgba(26, 28, 30, 0.12)',
-                                                    borderColor: 'waba.charcoal',
+                                                    borderColor: 'var(--waba-ink)',
                                                 }}
                                                 cursor="pointer"
                                                 onClick={() => router.push(`/post/${item.post.id}`)}
@@ -729,7 +626,7 @@ export default function SearchClient() {
                                                 flexDirection="column"
                                             >
                                                 {/* 썸네일 이미지 및 뱃지 */}
-                                                <Box position="relative" w="full" pt="75%" bg="#F4F4F6" overflow="hidden">
+                                                <Box position="relative" w="full" pt="75%" bg="var(--waba-surface)" overflow="hidden">
                                                     {thumbnail ? (
                                                         <>
                                                             <Image
@@ -756,7 +653,7 @@ export default function SearchClient() {
                                                             display="flex"
                                                             alignItems="center"
                                                             justifyContent="center"
-                                                            color="waba.faint"
+                                                            color="var(--waba-ink-3)"
                                                             fontSize="13px"
                                                         >
                                                             이미지 없음
@@ -771,7 +668,7 @@ export default function SearchClient() {
                                                             left={3}
                                                             bg="rgba(15, 17, 23, 0.75)"
                                                             backdropFilter="blur(6px)"
-                                                            color="white"
+                                                            color="#FFFFFF"
                                                             fontSize="11px"
                                                             fontWeight="700"
                                                             px={2.5}
@@ -791,9 +688,9 @@ export default function SearchClient() {
                                                             position="absolute"
                                                             bottom={3}
                                                             left={3}
-                                                            bg="rgba(255, 255, 255, 0.92)"
+                                                            bg="var(--waba-glass-btn)"
                                                             backdropFilter="blur(6px)"
-                                                            color="waba.charcoal"
+                                                            color="var(--waba-ink)"
                                                             fontSize="11px"
                                                             fontWeight="700"
                                                             px={2.5}
@@ -812,7 +709,7 @@ export default function SearchClient() {
                                                     <Heading
                                                         fontSize="15px"
                                                         fontWeight="800"
-                                                        color="waba.charcoal"
+                                                        color="var(--waba-ink)"
                                                         lineHeight="1.4"
                                                         mb={1.5}
                                                         overflow="hidden"
@@ -826,7 +723,7 @@ export default function SearchClient() {
                                                     {item.tags && item.tags.length > 0 && (
                                                         <HStack gap={1.5} mb={3} overflow="hidden">
                                                             {item.tags.slice(0, 3).map((tag, idx) => (
-                                                                <Text key={idx} fontSize="11px" color="waba.purple" fontWeight="600">
+                                                                <Text key={idx} fontSize="11px" color="var(--waba-purple-text)" fontWeight="600">
                                                                     #{tag}
                                                                 </Text>
                                                             ))}
@@ -834,19 +731,19 @@ export default function SearchClient() {
                                                     )}
 
                                                     {/* 작성자 & 인터랙션 카운트 */}
-                                                    <Flex mt="auto" align="center" justify="space-between" pt={2} borderTop="1px solid" borderColor="#F0F0F4">
+                                                    <Flex mt="auto" align="center" justify="space-between" pt={2} borderTop="1px solid" borderColor="var(--waba-line)">
                                                         <HStack gap={2}>
                                                             <UserAvatar
                                                                 src={item.user?.profile_image_url}
                                                                 alt={item.user?.nickname || '집사'}
                                                                 size="xs"
                                                             />
-                                                            <Text fontSize="12px" fontWeight="600" color="waba.muted">
+                                                            <Text fontSize="12px" fontWeight="600" color="var(--waba-ink-2)">
                                                                 @{item.user?.nickname || '집사'}
                                                             </Text>
                                                         </HStack>
 
-                                                        <HStack gap={3} color="waba.faint" fontSize="11px" fontWeight="600">
+                                                        <HStack gap={3} color="var(--waba-ink-3)" fontSize="11px" fontWeight="600">
                                                             <HStack gap={1}>
                                                                 <Heart size={13} />
                                                                 <Text>{item.post.like_count || 0}</Text>

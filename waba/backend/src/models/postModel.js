@@ -1,4 +1,6 @@
 import db from '../../config/db.js';
+import { createNotificationSafe } from './notificationModel.js';
+import { getPetCardById, getPetCardsByIds, deletePetCardsByPostId } from './petCardModel.js';
 import { generateCommentId, generatePostId } from '../../utils/simpleUtils.js';
 import { deletePostFolder } from '../../utils/imageUtils.js';
 
@@ -416,12 +418,32 @@ export const getPostDetail = async (postId, userId = null, shouldIncrement = fal
         [postId]
     );
 
+    let attached_cards = [];
+    try {
+        const rawContent = rows[0].post?.content ?? rows[0].content;
+        const blocks = typeof rawContent === 'string'
+            ? JSON.parse(rawContent)
+            : rawContent;
+        if (Array.isArray(blocks)) {
+            const cardIds = blocks
+                .filter((b) => b?.type === 'pet_card' && b?.card_id)
+                .map((b) => Number(b.card_id))
+                .filter((id) => Number.isInteger(id) && id > 0);
+            if (cardIds.length > 0) {
+                attached_cards = await getPetCardsByIds(cardIds);
+            }
+        }
+    } catch {
+        attached_cards = [];
+    }
+
     return {
         ...rows[0],
         comments: sortedComments,
         is_liked: Boolean(rows[0].is_liked),
         is_bookmarked: Boolean(rows[0].is_bookmarked),
-        linked_journeys: Array.isArray(linkedJourneyRows) ? linkedJourneyRows : []
+        linked_journeys: Array.isArray(linkedJourneyRows) ? linkedJourneyRows : [],
+        attached_cards
     };
 }
 
@@ -461,9 +483,25 @@ export const togglePostLike = async (postId, userId) => {
 
     // 최신 like_count 조회
     const [postRows] = await db.query(
-        `SELECT like_count FROM posts WHERE id = ?`,
+        `SELECT like_count, user_id, title FROM posts WHERE id = ?`,
         [postId]
     );
+
+    if (isLiked && postRows[0]?.user_id) {
+        const [[actor]] = await db.query(`SELECT nickname FROM users WHERE id = ? LIMIT 1`, [userId]);
+        const actorName = actor?.nickname || '집사';
+        await createNotificationSafe({
+            recipientUserId: postRows[0].user_id,
+            actorUserId: userId,
+            type: 'POST_LIKE',
+            title: `${actorName}님이 내 게시글을 좋아해요`,
+            targetTitle: postRows[0].title || null,
+            linkUrl: `/post/${postId}`,
+            referenceType: 'POST',
+            referenceId: String(postId),
+            deduplicateWindowHours: 24
+        });
+    }
 
     return {
         is_liked: isLiked,
@@ -552,6 +590,53 @@ export const createComment = async (postId, userId, { content, parent_id = null,
         `SELECT comment_count FROM posts WHERE id = ?`,
         [postId]
     );
+
+    // 알림 생성 (대댓글 / 일반 댓글)
+    const [[postMeta]] = await db.query(`SELECT user_id, title FROM posts WHERE id = ? LIMIT 1`, [postId]);
+    const actorName = created?.is_anonymous ? '익명 집사' : (created?.nickname || '집사');
+    const bodyPreview = String(content || '').trim().slice(0, 120);
+
+    if (parent_id) {
+        const [[parentComment]] = await db.query(`SELECT user_id FROM comments WHERE id = ? LIMIT 1`, [parent_id]);
+        if (parentComment?.user_id) {
+            await createNotificationSafe({
+                recipientUserId: parentComment.user_id,
+                actorUserId: userId,
+                type: 'COMMENT_REPLY',
+                title: `${actorName}님이 내 댓글에 답글을 남겼어요`,
+                body: bodyPreview,
+                targetTitle: postMeta?.title || null,
+                linkUrl: `/post/${postId}`,
+                referenceType: 'COMMENT',
+                referenceId: String(commentId)
+            });
+        }
+        if (postMeta?.user_id && String(postMeta.user_id) !== String(parentComment?.user_id || '')) {
+            await createNotificationSafe({
+                recipientUserId: postMeta.user_id,
+                actorUserId: userId,
+                type: 'POST_COMMENT',
+                title: `${actorName}님이 댓글을 남겼어요`,
+                body: bodyPreview,
+                targetTitle: postMeta.title || null,
+                linkUrl: `/post/${postId}`,
+                referenceType: 'POST',
+                referenceId: String(postId)
+            });
+        }
+    } else if (postMeta?.user_id) {
+        await createNotificationSafe({
+            recipientUserId: postMeta.user_id,
+            actorUserId: userId,
+            type: 'POST_COMMENT',
+            title: `${actorName}님이 댓글을 남겼어요`,
+            body: bodyPreview,
+            targetTitle: postMeta.title || null,
+            linkUrl: `/post/${postId}`,
+            referenceType: 'POST',
+            referenceId: String(postId)
+        });
+    }
 
     return {
         comment: {
@@ -1129,6 +1214,17 @@ export const createOrUpdatePost = async (userId, {
                     }
                 }
             }
+        } else if (block.type === 'pet_card' && block.card_id) {
+            const numericCardId = Number(block.card_id);
+            if (Number.isInteger(numericCardId) && numericCardId > 0) {
+                const existingCard = await getPetCardById(numericCardId);
+                if (existingCard && String(existingCard.user_id) === String(userId)) {
+                    finalContent.push({
+                        type: 'pet_card',
+                        card_id: numericCardId
+                    });
+                }
+            }
         }
     }
 
@@ -1297,8 +1393,24 @@ const buildEditablePost = async (draft) => {
         [draft.id]
     );
 
+    // Fetch attached pet cards if any pet_card blocks exist
+    const attachedCardIds = Array.isArray(blocks)
+        ? blocks.filter((b) => b?.type === 'pet_card' && b?.card_id).map((b) => Number(b.card_id))
+        : [];
+    const attachedCardRows = attachedCardIds.length > 0 ? await getPetCardsByIds(attachedCardIds) : [];
+    const attachedCardMap = new Map(attachedCardRows.map((c) => [Number(c.id), c]));
+
     // Reconstruct blocks with full image previewUrl and pins
     const resolvedBlocks = blocks.map(block => {
+        if (block.type === 'pet_card' && block.card_id) {
+            const cardId = Number(block.card_id);
+            return {
+                id: `block-card-${cardId}-${Math.random().toString(36).slice(2, 7)}`,
+                type: 'pet_card',
+                card_id: cardId,
+                card: attachedCardMap.get(cardId) || undefined
+            };
+        }
         if (block.type === 'image') {
             const matchedImg = images.find(img => img.id === block.image_id);
             const blockPins = pins
@@ -1423,6 +1535,8 @@ export const deletePost = async (userId, postId, userRole = 'USER') => {
          WHERE id = ?`,
         [deleteType, userId, postId]
     );
+
+    await deletePetCardsByPostId(postId);
 
     return { success: true, deletedPostId: postId };
 };
@@ -1727,13 +1841,40 @@ export const toggleCommentLike = async (commentId, userId) => {
     }
 
     const [commentRows] = await db.query(
-        `SELECT like_count FROM comments WHERE id = ?`,
+        `SELECT c.like_count, c.user_id, c.content, c.post_id, p.title AS post_title
+         FROM comments c
+         LEFT JOIN posts p ON c.post_id = p.id
+         WHERE c.id = ?`,
         [commentId]
     );
+
+    if (isLiked && commentRows[0]?.user_id) {
+        const [[actor]] = await db.query(`SELECT nickname FROM users WHERE id = ? LIMIT 1`, [userId]);
+        const actorName = actor?.nickname || '집사';
+        await createNotificationSafe({
+            recipientUserId: commentRows[0].user_id,
+            actorUserId: userId,
+            type: 'COMMENT_LIKE',
+            title: `${actorName}님이 내 댓글을 좋아해요`,
+            body: String(commentRows[0].content || '').trim().slice(0, 80),
+            targetTitle: commentRows[0].post_title || null,
+            linkUrl: `/post/${commentRows[0].post_id}`,
+            referenceType: 'COMMENT',
+            referenceId: String(commentId),
+            deduplicateWindowHours: 24
+        });
+    }
 
     return {
         comment_id: commentId,
         is_liked: isLiked,
         like_count: commentRows[0]?.like_count ?? 0
     };
+};
+
+export const getPostImagesForCard = async (postId) => {
+    return await db.query(
+        `SELECT image_url, is_sensitive FROM post_images WHERE post_id = ? ORDER BY sort_order ASC, id ASC`,
+        [postId]
+    );
 };

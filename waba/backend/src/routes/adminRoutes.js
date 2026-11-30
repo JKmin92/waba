@@ -2,6 +2,7 @@ import express from 'express';
 import { verifyToken, verifyAdmin, verifySuperAdmin } from '../middleware/authMiddleware.js';
 import * as adminController from '../controller/adminController.js';
 import * as marketingController from '../controller/marketingController.js';
+import * as supportController from '../controller/supportController.js';
 import { uploadMarketingImage } from '../../utils/imageUtils.js';
 
 const router = express.Router();
@@ -84,5 +85,16 @@ router.get('/admins', verifyToken, verifyAdmin, verifySuperAdmin, adminControlle
 router.post('/admins', verifyToken, verifyAdmin, verifySuperAdmin, adminController.promoteAdminAccount);
 router.patch('/admins/:userId', verifyToken, verifyAdmin, verifySuperAdmin, adminController.updateAdminAccount);
 router.delete('/admins/:userId', verifyToken, verifyAdmin, verifySuperAdmin, adminController.revokeAdminAccount);
+
+// 고객지원 (FAQ & 1:1 Q&A)
+router.get('/faqs', verifyToken, verifyAdmin, supportController.getAdminFaqs);
+router.post('/faqs', verifyToken, verifyAdmin, supportController.createFaq);
+router.patch('/faqs/:faqId', verifyToken, verifyAdmin, supportController.updateFaq);
+router.delete('/faqs/:faqId', verifyToken, verifyAdmin, supportController.deleteFaq);
+
+router.get('/qna', verifyToken, verifyAdmin, supportController.getAdminQnaList);
+router.get('/qna/:inquiryId', verifyToken, verifyAdmin, supportController.getAdminQnaDetail);
+router.patch('/qna/:inquiryId/status', verifyToken, verifyAdmin, supportController.updateAdminQnaStatus);
+router.patch('/qna/:inquiryId/answer', verifyToken, verifyAdmin, supportController.answerAdminQna);
 
 export default router;

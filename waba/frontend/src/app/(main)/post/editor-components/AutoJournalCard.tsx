@@ -40,7 +40,7 @@ export default function AutoJournalCard({
                 <HStack gap={2}>
                     <Sparkles size={16} color="#6338A9" />
                     <Heading fontSize="14px" fontWeight="800" color="var(--waba-ink)">
-                        ✨ AI 건강 수첩 자동 기록
+                        ✨ AI 자동 기록 · 카드 수집
                     </Heading>
                 </HStack>
 
@@ -61,7 +61,7 @@ export default function AutoJournalCard({
             </Flex>
 
             <Text fontSize="12px" color="var(--waba-ink-3)" lineHeight="relaxed">
-                AI가 글에서 건강·케어 내용만 추출해 해당 반려동물의 미분류 수첩에 자동 기록합니다. (단순 일상·감정은 제외)
+                AI가 건강·케어 내용은 수첩에 자동 기록하고, 밝은 반려동물 사진은 포토카드로 수집합니다.
             </Text>
         </Box>
     );
