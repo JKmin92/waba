@@ -6,6 +6,12 @@ import { uploadProfileImage, uploadPetAvatar } from '../../utils/imageUtils.js';
 const router = express.Router();
 
 router.post('/join', userController.joinUser);
+router.post('/email-otp/send', userController.sendSignupEmailOtp);
+router.post('/email-otp/verify', userController.verifySignupEmailOtp);
+router.get('/oauth/kakao/url', userController.getKakaoAuthorizeUrl);
+router.post('/oauth/kakao/callback', userController.handleKakaoLoginCallback);
+router.post('/oauth/kakao/link', verifyToken, userController.handleKakaoLinkCallback);
+router.post('/oauth/social/complete', userController.completeSocialSignup);
 router.post('/login', userController.loginUser);
 router.post('/refresh', userController.refreshToken);
 router.put('/password', verifyToken, userController.changePassword);
@@ -52,5 +58,6 @@ router.patch('/settings/notifications', verifyToken, userController.updateNotifi
 
 router.get('/profile', verifyToken, userController.getUserProfile);
 router.put('/profile', verifyToken, uploadProfileImage, userController.updateUserProfile);
+router.delete('/identities/:provider', verifyToken, userController.disconnectSocialIdentity);
 
 export default router;

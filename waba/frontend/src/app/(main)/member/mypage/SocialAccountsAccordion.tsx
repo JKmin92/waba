@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     Box,
     Button,
@@ -14,6 +14,8 @@ import {
 } from '@chakra-ui/react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { LuChevronDown, LuLink2, LuMail } from 'react-icons/lu';
+import axiosInstance from '@/utils/api';
+import { startKakaoOAuth } from '@/utils/kakaoAuth';
 import { toaster } from '@/components/ui/toaster';
 import { UserIdentityInfo } from './ProfileSection';
 
@@ -160,10 +162,16 @@ export default function SocialAccountsAccordion({
     const [isExpanded, setIsExpanded] = useState(false);
     const [connectTarget, setConnectTarget] = useState<ProviderKey | null>(null);
     const [disconnectTarget, setDisconnectTarget] = useState<ProviderKey | null>(null);
+    const [localIdentities, setLocalIdentities] = useState<UserIdentityInfo[]>(identities);
+    const [isDisconnecting, setIsDisconnecting] = useState(false);
+
+    useEffect(() => {
+        setLocalIdentities(identities);
+    }, [identities]);
 
     const resolvedPrimary = (
         primaryProvider ||
-        (hasLocalPassword ? 'LOCAL' : identities?.[0]?.provider || 'LOCAL')
+        (hasLocalPassword ? 'LOCAL' : localIdentities?.[0]?.provider || 'LOCAL')
     ).toUpperCase() as ProviderKey;
 
     const isLocalAccount = resolvedPrimary === 'LOCAL' || Boolean(hasLocalPassword);
@@ -172,7 +180,7 @@ export default function SocialAccountsAccordion({
         : ['KAKAO', 'NAVER', 'GOOGLE', 'APPLE'];
 
     const identityMap = new Map<string, UserIdentityInfo>();
-    for (const id of identities) {
+    for (const id of localIdentities) {
         if (id?.provider) {
             identityMap.set(id.provider.toUpperCase(), id);
         }
@@ -183,26 +191,55 @@ export default function SocialAccountsAccordion({
 
     const connectedCount = visibleProviders.filter((p) => identityMap.has(p)).length;
 
-    const handleConfirmConnect = () => {
+    const handleConfirmConnect = async () => {
         if (!connectTarget) return;
-        const name = PROVIDER_META[connectTarget].name;
+        const target = connectTarget;
+        const name = PROVIDER_META[target].name;
+        if (target === 'KAKAO') {
+            setConnectTarget(null);
+            try {
+                await startKakaoOAuth('link', '/member/mypage?tab=settings');
+            } catch (err: any) {
+                toaster.create({
+                    title: err?.response?.data?.message || err?.message || '카카오 계정 연결을 시작하지 못했습니다.',
+                    type: 'error',
+                });
+            }
+            return;
+        }
         toaster.create({
             title: `${name} 소셜 연동 API 연결 준비 중입니다.`,
-            description: 'OAuth 연동이 활성화되면 인증된 소셜 계정이 바로 연결됩니다.',
+            description: 'OAuth 연동이 활성화되면 이메일이 다르더라도 인증한 소셜 계정을 바로 연결할 수 있어요.',
             type: 'info',
         });
         setConnectTarget(null);
     };
 
-    const handleConfirmDisconnect = () => {
-        if (!disconnectTarget) return;
-        const name = PROVIDER_META[disconnectTarget].name;
-        toaster.create({
-            title: `${name} 소셜 연동 API 연결 준비 중입니다.`,
-            description: 'OAuth 연동이 활성화되면 해당 소셜 연결이 해제됩니다.',
-            type: 'info',
-        });
-        setDisconnectTarget(null);
+    const handleConfirmDisconnect = async () => {
+        if (!disconnectTarget || isDisconnecting) return;
+        const target = disconnectTarget;
+        const name = PROVIDER_META[target].name;
+        setIsDisconnecting(true);
+        try {
+            const res = await axiosInstance.delete(`/user/identities/${target}`);
+            if (Array.isArray(res.data?.identities)) {
+                setLocalIdentities(res.data.identities);
+            } else {
+                setLocalIdentities((prev) => prev.filter((item) => item.provider?.toUpperCase() !== target));
+            }
+            toaster.create({
+                title: `${name} 계정 연결이 해제되었습니다.`,
+                type: 'success',
+            });
+            setDisconnectTarget(null);
+        } catch (err: any) {
+            toaster.create({
+                title: err?.response?.data?.message || `${name} 계정 연결 해제에 실패했습니다.`,
+                type: 'error',
+            });
+        } finally {
+            setIsDisconnecting(false);
+        }
     };
 
     return (
@@ -298,7 +335,7 @@ export default function SocialAccountsAccordion({
                                         내 계정 이메일: {email || '-'}
                                     </Text>
                                     <Text fontSize="11.5px" color="var(--waba-ink-2)" lineHeight="1.5">
-                                        소셜 계정을 연결해 두면 여러 로그인 수단으로 간편하게 접속할 수 있습니다. 미리 연결하지 않은 소셜 계정으로 기존 가입 이메일과 동일한 로그인·가입을 시도하면 보안상 차단됩니다.
+                                        이메일 주소가 다르더라도 카카오·네이버·Google·Apple 계정을 현재 계정에 자유롭게 연결할 수 있어요. 연결된 소셜 계정으로 로그인하면 이 계정으로 바로 접속되며, 연결하지 않은 소셜 계정으로 로그인하면 별도 신규 회원으로 가입돼요.
                                     </Text>
                                 </Box>
 
@@ -479,12 +516,12 @@ export default function SocialAccountsAccordion({
                                         </Text>
                                     </Box>
                                     <Text fontSize="13px" color="var(--waba-ink-2)" lineHeight="1.55">
-                                        인증한 {connectTarget ? PROVIDER_META[connectTarget].name : ''} 계정이 현재 WABA 계정(
+                                        인증한 {connectTarget ? PROVIDER_META[connectTarget].name : ''} 계정이 이메일 주소가 달라도 현재 WABALOG 계정(
                                         <b>{email || '-'}</b>)에 연결됩니다.
                                     </Text>
                                     <Box p={3} borderRadius="12px" bg="var(--waba-purple-soft)" border="1px solid" borderColor="var(--waba-purple-border)">
                                         <Text fontSize="12px" fontWeight="700" color="var(--waba-purple-text)">
-                                            이미 다른 WABA 계정에 연결된 소셜 계정은 중복 연결할 수 없습니다.
+                                            이미 다른 WABALOG 계정에 연결되었거나 가입된 소셜 계정은 연결할 수 없습니다.
                                         </Text>
                                     </Box>
                                 </VStack>
@@ -544,7 +581,7 @@ export default function SocialAccountsAccordion({
 
                             <Dialog.Body p={0} py={2}>
                                 <Text fontSize="13px" color="var(--waba-ink-2)" lineHeight="1.55">
-                                    해제 이후 {disconnectTarget ? PROVIDER_META[disconnectTarget].name : ''} 계정으로 현재 WABA 계정(
+                                    해제 이후 {disconnectTarget ? PROVIDER_META[disconnectTarget].name : ''} 계정으로 현재 WABALOG 계정(
                                     <b>{email || '-'}</b>)에 로그인할 수 없습니다.
                                 </Text>
                             </Dialog.Body>
@@ -568,6 +605,8 @@ export default function SocialAccountsAccordion({
                                     _hover={{ bg: '#C53030' }}
                                     borderRadius="999px"
                                     flex={1}
+                                    loading={isDisconnecting}
+                                    disabled={isDisconnecting}
                                     onClick={handleConfirmDisconnect}
                                 >
                                     연결 해제

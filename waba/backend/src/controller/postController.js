@@ -1,6 +1,7 @@
 import * as postService from '../service/postService.js';
 import * as cheerio from 'cheerio';
 import { processAndSavePostImages, cleanupUnusedPostImages } from '../../utils/imageUtils.js';
+import { getCardImageUrlsByPostId } from '../models/petCardModel.js';
 import { moderatePostUploadFiles, moderateImageBuffer } from '../service/moderationService.js';
 import {
     validatePostPinUrls,
@@ -792,11 +793,15 @@ export const updatePost = async (req, res, next) => {
             auto_journal_journey_id
         });
 
-        // 본문에서 제거된 이미지 파일 정리
+        // 본문에서 제거된 이미지 파일 정리 (해당 게시글에 연결된 포토카드 이미지는 보존)
+        const cardKeepUrls = await getCardImageUrlsByPostId(postId);
         await cleanupUnusedPostImages(
             postId,
             meta.created_at,
-            resolvedBlocks.filter((b) => b.type === 'image').map((b) => b.image_url)
+            [
+                ...resolvedBlocks.filter((b) => b.type === 'image').map((b) => b.image_url),
+                ...cardKeepUrls
+            ]
         );
 
         return res.status(200).json({

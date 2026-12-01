@@ -356,7 +356,7 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
                     onMouseLeave={() => setIsSidebarHovered(false)}
                 >
                     <Box>
-                        {/* Logo WABA. */}
+                        {/* Logo WABALOG. */}
                         <Flex align="center" justify="space-between" h="32px" gap={2}>
                             <HStack
                                 gap="4px"
@@ -368,12 +368,12 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
                                 onClick={() => handleNavClick('/')}
                             >
                                 <Text
-                                    fontSize="22px"
+                                    fontSize="20px"
                                     fontWeight="800"
                                     letterSpacing="-0.04em"
                                     color="var(--waba-ink)"
                                 >
-                                    {isVisuallyExpanded ? 'WABA' : 'W'}
+                                    {isVisuallyExpanded ? 'WABALOG' : 'W'}
                                 </Text>
                                 <Box w="7px" h="7px" borderRadius="full" bg="#6338A9" flexShrink={0} />
                             </HStack>
@@ -593,8 +593,8 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
                 minW={0}
             >
                 <HStack gap="6px" cursor="pointer" onClick={() => handleNavClick('/')} flexShrink={0}>
-                    <Text fontSize="20px" fontWeight="800" letterSpacing="-0.04em" color="var(--waba-ink)">
-                        WABA
+                    <Text fontSize="19px" fontWeight="800" letterSpacing="-0.04em" color="var(--waba-ink)">
+                        WABALOG
                     </Text>
                     <Box w="6px" h="6px" borderRadius="full" bg="#6338A9" />
                 </HStack>
@@ -649,7 +649,7 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
                 gap={4}
                 position="sticky"
                 top={0}
-                zIndex={25}
+                zIndex={35}
                 h="64px"
                 px={{ lg: '28px', xl: '36px' }}
                 bg="var(--waba-bg)"
@@ -775,6 +775,8 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
             {/* 3. Main Content Area */}
             <Box
                 as="main"
+                position="relative"
+                zIndex={1}
                 flex="1"
                 minW={0}
                 w="100%"
@@ -831,8 +833,8 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
                         <Dialog.Content borderRadius="24px" p={5} maxW="340px" bg="var(--waba-card)" color="var(--waba-ink)">
                             <Flex justify="space-between" align="center" mb={4}>
                                 <HStack gap="6px">
-                                    <Text fontSize="20px" fontWeight="800" letterSpacing="-0.04em">
-                                        WABA
+                                    <Text fontSize="19px" fontWeight="800" letterSpacing="-0.04em">
+                                        WABALOG
                                     </Text>
                                     <Box w="6px" h="6px" borderRadius="full" bg="#6338A9" />
                                 </HStack>

@@ -118,6 +118,7 @@ export default function BoardEqualGridCard({ postList }: BoardEqualGridCardProps
                                         position="absolute"
                                         top="12px"
                                         left="12px"
+                                        zIndex={3}
                                         gap={0}
                                         title={postPets.map((p) => p.name).join(', ')}
                                     >
@@ -166,6 +167,7 @@ export default function BoardEqualGridCard({ postList }: BoardEqualGridCardProps
                                         position="absolute"
                                         top="12px"
                                         left="12px"
+                                        zIndex={3}
                                         bg="var(--waba-glass-btn)"
                                         backdropFilter="blur(8px)"
                                         fontSize="11px"
@@ -185,6 +187,7 @@ export default function BoardEqualGridCard({ postList }: BoardEqualGridCardProps
                                     position="absolute"
                                     top="12px"
                                     right="12px"
+                                    zIndex={3}
                                     w="32px"
                                     h="32px"
                                     borderRadius="full"

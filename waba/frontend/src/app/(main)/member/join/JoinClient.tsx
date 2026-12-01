@@ -3,22 +3,145 @@
 import { toaster } from "@/components/ui/toaster"
 import axiosInstance from "@/utils/api"
 import { Box, Button, Dialog, Field, Flex, Heading, HStack, Image, Input, Span, Text, VStack } from "@chakra-ui/react"
+import { AnimatePresence, motion } from "framer-motion"
 import { ArrowRight } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import OtpCodeInput, { OtpInputStatus } from "../../common/OtpCodeInput"
 import PasswordStrengthInput from "../../common/PasswordStrengthInput"
 import { evaluatePasswordStrength } from "@/utils/passwordPolicy"
+import { startKakaoOAuth } from "@/utils/kakaoAuth"
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export default function JoinClient({ setModalType, setOpen }: { setModalType: (modalType: 'login' | 'join') => void, setOpen: (open: boolean) => void }) {
     const [email, setEmail] = useState("")
+    const [otpSent, setOtpSent] = useState(false)
+    const [otpSending, setOtpSending] = useState(false)
+    const [otpCode, setOtpCode] = useState("")
+    const [otpStatus, setOtpStatus] = useState<OtpInputStatus>('idle')
+    const [otpErrorMessage, setOtpErrorMessage] = useState("")
+    const [otpErrorKey, setOtpErrorKey] = useState(0)
+    const [otpExpiresLeft, setOtpExpiresLeft] = useState(0)
+    const [otpCooldownLeft, setOtpCooldownLeft] = useState(0)
+    const [emailVerificationToken, setEmailVerificationToken] = useState<string | null>(null)
+
     const [password, setPassword] = useState("")
     const [passwordConfirm, setPasswordConfirm] = useState("")
     const [nickname, setNickname] = useState("")
     const [checkedNickname, setCheckedNickname] = useState(false);
+    const [isKakaoLoading, setIsKakaoLoading] = useState(false);
+
+    const handleKakaoJoin = async () => {
+        if (isKakaoLoading) return;
+        setIsKakaoLoading(true);
+        try {
+            const returnTo = typeof window !== 'undefined' ? window.location.pathname : '/';
+            await startKakaoOAuth('login', returnTo);
+        } catch (e: any) {
+            const msg = e.response?.data?.message || e.message || '카카오 로그인을 시작하지 못했습니다.';
+            toaster.create({ title: msg, type: 'error' });
+            setIsKakaoLoading(false);
+        }
+    };
 
     // 약관 동의 상태
     const [agreeAge, setAgreeAge] = useState(false)
     const [agreeTerms, setAgreeTerms] = useState(false)
     const [agreeMarketing, setAgreeMarketing] = useState(false)
+
+    useEffect(() => {
+        if (!otpSent || otpStatus === 'verified' || otpExpiresLeft <= 0) return;
+        const timer = setInterval(() => {
+            setOtpExpiresLeft((prev) => (prev > 0 ? prev - 1 : 0));
+        }, 1000);
+        return () => clearInterval(timer);
+    }, [otpSent, otpStatus, otpExpiresLeft]);
+
+    useEffect(() => {
+        if (otpCooldownLeft <= 0) return;
+        const timer = setInterval(() => {
+            setOtpCooldownLeft((prev) => (prev > 0 ? prev - 1 : 0));
+        }, 1000);
+        return () => clearInterval(timer);
+    }, [otpCooldownLeft]);
+
+    useEffect(() => {
+        if (otpStatus !== 'verified' || !otpSent) return;
+        const timer = setTimeout(() => {
+            setOtpSent(false);
+        }, 1000);
+        return () => clearTimeout(timer);
+    }, [otpStatus, otpSent]);
+
+    const resetOtpState = () => {
+        setOtpSent(false);
+        setOtpCode("");
+        setOtpStatus('idle');
+        setOtpErrorMessage("");
+        setOtpExpiresLeft(0);
+        setOtpCooldownLeft(0);
+        setEmailVerificationToken(null);
+    };
+
+    const handleSendOtp = async () => {
+        const trimmedEmail = email.trim();
+        if (!EMAIL_REGEX.test(trimmedEmail)) {
+            toaster.create({ title: '올바른 이메일 주소를 입력해주세요.', type: 'error' });
+            return;
+        }
+        setOtpSending(true);
+        try {
+            const res = await axiosInstance.post("/user/email-otp/send", { email: trimmedEmail });
+            setOtpSent(true);
+            setOtpCode("");
+            setOtpStatus('idle');
+            setOtpErrorMessage("");
+            setEmailVerificationToken(null);
+            setOtpExpiresLeft(res.data?.expiresIn ?? 300);
+            setOtpCooldownLeft(res.data?.cooldownSeconds ?? 60);
+            toaster.create({
+                title: '인증번호를 발송했습니다.',
+                description: `${trimmedEmail} 메일함에서 6자리 숫자를 확인해주세요.`,
+                type: 'success',
+            });
+        } catch (e: any) {
+            if (e.response?.status === 429 && e.response?.data?.retryAfter) {
+                setOtpCooldownLeft(Number(e.response.data.retryAfter));
+            }
+            const msg = e.response?.data?.message || '인증번호 발송에 실패했습니다.';
+            toaster.create({ title: msg, type: 'error' });
+        } finally {
+            setOtpSending(false);
+        }
+    };
+
+    const handleVerifyOtp = async (code: string) => {
+        const trimmedEmail = email.trim();
+        setOtpStatus('verifying');
+        setOtpErrorMessage("");
+        try {
+            const res = await axiosInstance.post("/user/email-otp/verify", {
+                email: trimmedEmail,
+                code,
+            });
+            setEmailVerificationToken(res.data?.verificationToken || null);
+            setOtpStatus('verified');
+            setOtpExpiresLeft(0);
+            setOtpCooldownLeft(0);
+            toaster.create({ title: '이메일 인증이 완료되었습니다.', type: 'success' });
+        } catch (e: any) {
+            const errCode = e.response?.data?.code;
+            const msg = e.response?.data?.message || '인증번호 확인에 실패했습니다.';
+            setOtpStatus('error');
+            setOtpErrorMessage(msg);
+            setOtpErrorKey((k) => k + 1);
+            if (errCode === 'OTP_MISMATCH') {
+                setTimeout(() => {
+                    setOtpCode("");
+                }, 450);
+            }
+        }
+    };
 
     const isAllChecked = agreeAge && agreeTerms && agreeMarketing
     const handleAgreeAll = (checked: boolean) => {
@@ -31,6 +154,10 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
         try {
             if (!agreeAge || !agreeTerms) {
                 toaster.create({ title: '필수 이용약관에 동의해주세요.', type: 'error' });
+                return;
+            }
+            if (!emailVerificationToken) {
+                toaster.create({ title: '이메일 인증을 완료해주세요.', type: 'error' });
                 return;
             }
             const pwEval = evaluatePasswordStrength(password, email);
@@ -48,15 +175,21 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
                 return;
             }
 
-            const userData = { email, password, nickname, agreeMarketing };
+            const userData = {
+                email: email.trim(),
+                password,
+                nickname,
+                agreeMarketing,
+                emailVerificationToken,
+            };
             const res = await axiosInstance.post("/user/join", userData);
             if (res.data?.user?.email || res.data?.email) {
-                toaster.create({ title: '가입완료!', description: '저희 와바에 가입해주셔서 감사합니다.', type: 'success' });
+                toaster.create({ title: '가입완료!', description: '와바로그에 가입해주셔서 감사합니다.', type: 'success' });
                 setOpen(false);
             }
 
         } catch (e: any) {
-            if (e.response?.status === 400 || e.response?.status === 409) {
+            if (e.response?.status === 400 || e.response?.status === 409 || e.response?.status === 429) {
                 const errorMessage = e.response.data?.message || '오류가 발생했습니다.';
                 toaster.create({ title: errorMessage, type: 'error' });
                 return;
@@ -116,7 +249,7 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
                         mb={3}
                     >
                         <Box w="6px" h="6px" borderRadius="full" bg="#6338A9" />
-                        <Text>WELCOME TO WABA</Text>
+                        <Text>WELCOME TO WABALOG</Text>
                     </HStack>
 
                     <Dialog.Title asChild>
@@ -133,6 +266,7 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
                 <VStack gap={2.5} align="stretch" mb={6}>
                     <HStack>
                         <Button
+                            type="button"
                             flex="1"
                             h="48px"
                             borderRadius="full"
@@ -141,6 +275,8 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
                             fontSize="14px"
                             fontWeight="700"
                             boxShadow="xs"
+                            loading={isKakaoLoading}
+                            onClick={handleKakaoJoin}
                         >
                             <Image src="/image/member/login/kakao.svg" w="4" h="4" />
                             카카오로 시작하기
@@ -165,10 +301,10 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
                             flex="1"
                             h="48px"
                             rounded="full"
-                            bg="white"
-                            color="waba.charcoal"
+                            bg="#FFFFFF"
+                            color="#141416"
                             border="1px solid"
-                            borderColor="blackAlpha.200"
+                            borderColor="var(--waba-line)"
                             fontSize="13px"
                             fontWeight="700"
                             boxShadow="xs"
@@ -180,10 +316,10 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
                             flex="1"
                             h="48px"
                             rounded="full"
-                            bg="white"
-                            color="waba.charcoal"
+                            bg="#FFFFFF"
+                            color="#141416"
                             border="1px solid"
-                            borderColor="blackAlpha.200"
+                            borderColor="var(--waba-line)"
                             fontSize="13px"
                             fontWeight="700"
                             boxShadow="xs"
@@ -196,13 +332,13 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
 
                 {/* 3. Divider */}
                 <Flex align="center" justify="center" position="relative" my={6}>
-                    <Box w="full" h="1px" bg="blackAlpha.100" />
+                    <Box w="full" h="1px" bg="var(--waba-line)" />
                     <Text
                         position="absolute"
-                        bg="white"
+                        bg="var(--waba-card)"
                         px={3}
                         fontSize="12px"
-                        color="waba.muted"
+                        color="var(--waba-ink-3)"
                         fontWeight="600"
                     >
                         또는 이메일로 직접 가입
@@ -219,22 +355,120 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
                         handleJoinSubmit()
                     }}
                 >
-                    {/* 이메일 계정 */}
+                    {/* 이메일 계정 & 6자리 OTP 인증 */}
                     <Field.Root>
-                        <Field.Label fontSize="12px" fontWeight="700" color="waba.charcoal">이메일 계정</Field.Label>
-                        <Input
-                            type="email"
-                            placeholder="name@wabami.com"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            required
-                            {...inputStyle}
-                        />
+                        <Field.Label fontSize="12px" fontWeight="700" color="var(--waba-ink)">이메일 계정</Field.Label>
+                        <HStack gap={2} w="full">
+                            <Input
+                                type="email"
+                                placeholder="name@wabalog.com"
+                                value={email}
+                                disabled={Boolean(emailVerificationToken)}
+                                onChange={(e) => {
+                                    setEmail(e.target.value);
+                                    if (otpSent || emailVerificationToken) {
+                                        resetOtpState();
+                                    }
+                                }}
+                                required
+                                {...inputStyle}
+                            />
+                            {emailVerificationToken ? (
+                                <Button
+                                    type="button"
+                                    h="48px"
+                                    px={4}
+                                    borderRadius="16px"
+                                    bg="var(--waba-surface)"
+                                    border="1px solid"
+                                    borderColor="var(--waba-line)"
+                                    color="var(--waba-ink-2)"
+                                    fontSize="13px"
+                                    fontWeight="700"
+                                    _hover={{ bg: "var(--waba-line)", color: "var(--waba-ink)" }}
+                                    flexShrink={0}
+                                    onClick={() => resetOtpState()}
+                                >
+                                    변경
+                                </Button>
+                            ) : (
+                                <Button
+                                    type="button"
+                                    h="48px"
+                                    px={4}
+                                    borderRadius="16px"
+                                    bg={otpSent ? "var(--waba-surface)" : "#6338A9"}
+                                    border="1px solid"
+                                    borderColor={otpSent ? "var(--waba-line)" : "#6338A9"}
+                                    color={otpSent ? "var(--waba-ink)" : "#FFFFFF"}
+                                    fontSize="13px"
+                                    fontWeight="700"
+                                    _hover={
+                                        otpSent
+                                            ? { bg: "var(--waba-line)" }
+                                            : { bg: "#522C8E", borderColor: "#522C8E" }
+                                    }
+                                    flexShrink={0}
+                                    disabled={otpSending || otpCooldownLeft > 0}
+                                    onClick={handleSendOtp}
+                                >
+                                    {otpSending
+                                        ? "발송 중..."
+                                        : otpCooldownLeft > 0
+                                            ? `재발송 (${otpCooldownLeft}s)`
+                                            : otpSent
+                                                ? "재발송"
+                                                : "인증번호 발송"}
+                                </Button>
+                            )}
+                        </HStack>
+
+                        <AnimatePresence initial={false}>
+                            {otpSent && (
+                                <motion.div
+                                    key="email-otp-panel"
+                                    initial={{ opacity: 0, height: 0, marginTop: 0 }}
+                                    animate={{ opacity: 1, height: "auto", marginTop: 10 }}
+                                    exit={{ opacity: 0, height: 0, marginTop: 0 }}
+                                    transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+                                    style={{ width: "100%", overflow: "hidden" }}
+                                >
+                                    <OtpCodeInput
+                                        email={email.trim()}
+                                        value={otpCode}
+                                        onChange={(next) => {
+                                            setOtpCode(next);
+                                            if (otpStatus === 'error') {
+                                                setOtpStatus('idle');
+                                                setOtpErrorMessage("");
+                                            }
+                                        }}
+                                        onComplete={handleVerifyOtp}
+                                        status={otpStatus}
+                                        errorMessage={otpErrorMessage}
+                                        errorKey={otpErrorKey}
+                                        expiresLeftSeconds={otpExpiresLeft}
+                                    />
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+
+                        {emailVerificationToken && !otpSent && (
+                            <Text
+                                fontSize="11.5px"
+                                fontWeight="600"
+                                color="#16A34A"
+                                mt={1}
+                                pl={1}
+                            >
+                                ✓ 이메일 인증이 완료되었습니다.
+                            </Text>
+                        )}
                     </Field.Root>
 
                     {/* 비밀번호 */}
                     <Field.Root>
-                        <Field.Label fontSize="12px" fontWeight="700" color="waba.charcoal">비밀번호</Field.Label>
+                        <Field.Label fontSize="12px" fontWeight="700" color="var(--waba-ink)">비밀번호</Field.Label>
                         <PasswordStrengthInput
                             value={password}
                             onChange={setPassword}
@@ -247,7 +481,7 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
 
                     {/* 비밀번호 확인 */}
                     <Field.Root>
-                        <Field.Label fontSize="12px" fontWeight="700" color="waba.charcoal">비밀번호 확인</Field.Label>
+                        <Field.Label fontSize="12px" fontWeight="700" color="var(--waba-ink)">비밀번호 확인</Field.Label>
                         <Input
                             type="password"
                             placeholder="비밀번호를 한 번 더 입력해주세요"
@@ -271,7 +505,7 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
 
                     {/* 닉네임 & 중복확인 버튼 */}
                     <Field.Root>
-                        <Field.Label fontSize="12px" fontWeight="700" color="waba.charcoal">닉네임</Field.Label>
+                        <Field.Label fontSize="12px" fontWeight="700" color="var(--waba-ink)">닉네임</Field.Label>
                         <HStack gap={2} w="full">
                             <Input
                                 type="text"
@@ -362,11 +596,8 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
                                         onChange={(e) => setAgreeMarketing(e.target.checked)}
                                         style={{ width: 15, height: 15, accentColor: "#6338A9", cursor: "pointer" }}
                                     />
-                                    <Span color="var(--waba-ink-3)"><Span color="var(--waba-ink-3)" fontWeight="500">[선택]</Span> 웰컴 3,000P 혜택 및 마케팅 정보 수신</Span>
+                                    <Span color="var(--waba-ink-3)"><Span color="var(--waba-ink-3)" fontWeight="500">[선택]</Span> 마케팅 정보 수신 동의</Span>
                                 </label>
-                                <Box bg="var(--waba-purple-soft)" color="var(--waba-purple-text)" fontSize="11px" fontWeight="800" px={2.5} py={0.5} borderRadius="full">
-                                    +3,000P
-                                </Box>
                             </Flex>
                         </VStack>
                     </Box>
@@ -394,7 +625,7 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
                 {/* 7. Login Direction Footer Link */}
                 <Box textAlign="center" pt={4}>
                     <Text fontSize="12.5px" color="var(--waba-ink-3)">
-                        이미 WABA 계정이 있으신가요?{" "}
+                        이미 WABALOG 계정이 있으신가요?{" "}
                         <Span
                             color="var(--waba-purple-text)"
                             fontWeight="700"

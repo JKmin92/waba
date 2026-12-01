@@ -45,7 +45,7 @@ interface PostImagePinsProps {
 
 export default function PostImagePins({ imageSrc, alt = "post image", pins = [], postPets = [], activePinId, onSelectPin, isSensitive }: PostImagePinsProps) {
     return (
-        <Box position="relative" rounded="xl" overflow="hidden" my="4" minH={isSensitive ? "260px" : undefined}>
+        <Box position="relative" rounded="xl" overflow="hidden" my="4" minH={isSensitive ? "260px" : undefined} style={{ isolation: 'isolate' }}>
             <Image src={imageSrc} alt={alt} width="100%" rounded="xl" />
             <SensitiveImageOverlay isSensitive={isSensitive} />
             {pins.map((pin) => {
@@ -80,7 +80,7 @@ export default function PostImagePins({ imageSrc, alt = "post image", pins = [],
                         left={`${pin.pos_x}%`}
                         top={`${pin.pos_y}%`}
                         transform="translate(-50%, -50%)"
-                        zIndex="20"
+                        zIndex={isActive ? 10 : 1}
                     >
                         {/* 핀 포인트 버튼 */}
                         <Box

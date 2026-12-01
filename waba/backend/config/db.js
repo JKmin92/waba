@@ -822,13 +822,32 @@ const pool = mysql.createPool({
               \`event_date\` DATE NOT NULL,
               \`grade\` ENUM('NORMAL','SPECIAL') NOT NULL DEFAULT 'NORMAL',
               \`art_score\` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+              \`deleted_at\` DATETIME NULL DEFAULT NULL,
+              \`purge_scheduled_at\` DATETIME NULL DEFAULT NULL,
               \`created_at\` DATETIME DEFAULT CURRENT_TIMESTAMP,
               \`updated_at\` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
               UNIQUE KEY \`uk_pet_cards_post\` (\`post_id\`),
               INDEX \`idx_pet_cards_user_created\` (\`user_id\`, \`created_at\`),
-              INDEX \`idx_pet_cards_user_pet\` (\`user_id\`, \`pet_id\`)
+              INDEX \`idx_pet_cards_user_pet\` (\`user_id\`, \`pet_id\`),
+              INDEX \`idx_pet_cards_purge\` (\`deleted_at\`, \`purge_scheduled_at\`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         `);
+        const petCardRetentionCols = [
+            { name: 'deleted_at', sql: 'ADD COLUMN `deleted_at` DATETIME NULL DEFAULT NULL AFTER `art_score`' },
+            { name: 'purge_scheduled_at', sql: 'ADD COLUMN `purge_scheduled_at` DATETIME NULL DEFAULT NULL AFTER `deleted_at`' }
+        ];
+        for (const col of petCardRetentionCols) {
+            const [cols] = await pool.query(`SHOW COLUMNS FROM \`pet_cards\` LIKE '${col.name}'`);
+            if (cols.length === 0) {
+                await pool.query(`ALTER TABLE \`pet_cards\` ${col.sql}`);
+                console.log(`✅ [DB Migration] pet_cards.${col.name} 컬럼 추가 완료.`);
+            }
+        }
+        const [petCardPurgeIdx] = await pool.query("SHOW INDEX FROM `pet_cards` WHERE Key_name = 'idx_pet_cards_purge'");
+        if (petCardPurgeIdx.length === 0) {
+            await pool.query("ALTER TABLE `pet_cards` ADD INDEX `idx_pet_cards_purge` (`deleted_at`, `purge_scheduled_at`)");
+            console.log("✅ [DB Migration] pet_cards.idx_pet_cards_purge 인덱스 추가 완료.");
+        }
         console.log("✅ [DB Migration] pet_cards 테이블 확인/생성 완료.");
 
         await pool.query(`
@@ -841,6 +860,39 @@ const pool = mysql.createPool({
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         `);
         console.log("✅ [DB Migration] pet_card_eval_logs 테이블 확인/생성 완료.");
+
+        // 25) 소셜 로그인 계정 독립성 보장: users.email UNIQUE 제약 해제 (user_identities(provider, provider_uid)로 고유성 보장)
+        const [usersEmailUniqueIdx] = await pool.query("SHOW INDEX FROM `users` WHERE Key_name = 'uk_users_email'");
+        if (usersEmailUniqueIdx.length > 0) {
+            await pool.query("ALTER TABLE `users` DROP INDEX `uk_users_email`");
+            console.log("✅ [DB Migration] users.uk_users_email UNIQUE 인덱스 제거 완료.");
+        }
+        const [usersEmailIdx] = await pool.query("SHOW INDEX FROM `users` WHERE Key_name = 'idx_users_email'");
+        if (usersEmailIdx.length === 0) {
+            await pool.query("ALTER TABLE `users` ADD INDEX `idx_users_email` (`email`)");
+            console.log("✅ [DB Migration] users.idx_users_email 인덱스 추가 완료.");
+        }
+
+        // 26) 일반 회원가입 이메일 OTP 인증(email_otp_verifications) 테이블 생성
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS \`email_otp_verifications\` (
+              \`id\` BIGINT AUTO_INCREMENT PRIMARY KEY,
+              \`email\` VARCHAR(255) NOT NULL,
+              \`purpose\` ENUM('SIGNUP') NOT NULL DEFAULT 'SIGNUP',
+              \`code_hash\` VARCHAR(128) NOT NULL,
+              \`attempts\` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+              \`expires_at\` DATETIME NOT NULL,
+              \`verified_at\` DATETIME NULL DEFAULT NULL,
+              \`verification_token_hash\` VARCHAR(128) NULL DEFAULT NULL,
+              \`verification_expires_at\` DATETIME NULL DEFAULT NULL,
+              \`used_at\` DATETIME NULL DEFAULT NULL,
+              \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              INDEX \`idx_email_otp_lookup\` (\`email\`, \`purpose\`, \`created_at\` DESC),
+              INDEX \`idx_email_otp_token\` (\`verification_token_hash\`),
+              INDEX \`idx_email_otp_expires\` (\`expires_at\`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        `);
+        console.log("✅ [DB Migration] email_otp_verifications 테이블 확인/생성 완료.");
     } catch (err) {
         console.error("⚠️ [DB Migration] pet_journeys/posts 테이블 생성 실패:", err.message);
     }

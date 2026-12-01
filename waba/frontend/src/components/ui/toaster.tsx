@@ -19,7 +19,16 @@ export const Toaster = () => {
     <Portal>
       <ChakraToaster toaster={toaster} insetInline={{ mdDown: "4" }}>
         {(toast) => (
-          <Toast.Root width={{ md: "sm" }}>
+          <Toast.Root
+            width={{ md: "sm" }}
+            css={{
+              '&[data-type="info"], &[data-type="loading"]': {
+                background: 'var(--waba-card)',
+                color: 'var(--waba-ink)',
+                border: '1px solid var(--waba-line)',
+              },
+            }}
+          >
             {toast.type === "loading" ? (
               <Spinner size="sm" color="blue.solid" />
             ) : (

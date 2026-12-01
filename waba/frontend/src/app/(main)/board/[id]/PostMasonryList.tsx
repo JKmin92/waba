@@ -56,13 +56,13 @@ export default function PostMasonryList({ postList }: { postList: PostDetail[] }
                                 {hasImage && (
                                     <Box position="relative" minH={isSensitive ? "180px" : undefined}>
                                         <Image src={thumbnail} alt={item.post.title} w="full" h="auto" display="block" />
-                                        <Badge position="absolute" top="12px" left="12px" rounded="full" px="3" py="1" bg="blackAlpha.700" color="white">{item.board?.name}</Badge>
+                                        <Badge position="absolute" top="12px" left="12px" zIndex={3} rounded="full" px="3" py="1" bg="blackAlpha.700" color="white">{item.board?.name}</Badge>
                                         <SensitiveImageOverlay isSensitive={isSensitive} compact />
                                     </Box>
                                 )}
                                 <Stack p={{ base: '10px', md: '4' }} gap={{ base: '1.5', md: '2' }} minW={0}>
                                     {!hasImage && (
-                                        <Badge alignSelf="start" rounded="full" px="2.5" py="0.5" colorPalette="orange">{item.board?.name}</Badge>
+                                        <Badge alignSelf="start" rounded="full" px="2.5" py="0.5" bg="rgba(245, 158, 11, 0.16)" color="#F59E0B" border="1px solid" borderColor="rgba(245, 158, 11, 0.3)">{item.board?.name}</Badge>
                                     )}
 
                                     <Heading lineClamp={2} textOverflow="ellipsis" fontSize={{ base: 'sm', md: 'lg' }} color="var(--waba-ink)">{item.post.title}</Heading>

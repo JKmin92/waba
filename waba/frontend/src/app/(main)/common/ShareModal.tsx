@@ -139,7 +139,7 @@ export default function ShareModal({
     // 2. 카카오톡 공유 핸들러
     const handleKakaoShare = async () => {
         const shareUrl = await getShortUrl('SHARE_KAKAO');
-        const shareTitle = title || 'WABA 커뮤니티 룩북 & 케어 라이프';
+        const shareTitle = title || 'WABALOG 커뮤니티 룩북 & 케어 라이프';
         const shareDesc = description || '반려동물과 함께하는 감각적인 공간과 이야기';
 
         if (window.Kakao && window.Kakao.isInitialized()) {
@@ -157,7 +157,7 @@ export default function ShareModal({
                     },
                     buttons: [
                         {
-                            title: 'WABA에서 보기',
+                            title: 'WABALOG에서 보기',
                             link: {
                                 mobileWebUrl: shareUrl,
                                 webUrl: shareUrl,
@@ -244,7 +244,7 @@ export default function ShareModal({
                                             color="var(--waba-purple-text)"
                                             letterSpacing="0.08em"
                                         >
-                                            WABA CURATED
+                                            WABALOG CURATED
                                         </Text>
                                         <Text
                                             fontSize="13px"

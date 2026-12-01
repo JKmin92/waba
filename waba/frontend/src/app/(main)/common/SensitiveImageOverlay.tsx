@@ -42,9 +42,10 @@ export default function SensitiveImageOverlay({
         return (
             <Button
                 position="absolute"
-                top={compact ? 2.5 : 3.5}
+                top={compact ? undefined : 3.5}
+                bottom={compact ? 2.5 : undefined}
                 right={compact ? 2.5 : 3.5}
-                zIndex={25}
+                zIndex={2}
                 size="xs"
                 h="auto"
                 py={compact ? 1 : 1.5}
@@ -71,7 +72,7 @@ export default function SensitiveImageOverlay({
         <Box
             position="absolute"
             inset={0}
-            zIndex={25}
+            zIndex={2}
             bg="rgba(22, 24, 28, 0.94)"
             backdropFilter="blur(24px)"
             display="flex"

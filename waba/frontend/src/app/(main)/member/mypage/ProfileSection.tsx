@@ -119,11 +119,11 @@ export default function ProfileSection({
 
     return (
         <Box
-            bg="white"
+            bg="var(--waba-card)"
             borderRadius="28px"
             p={{ base: 6, md: 8 }}
             border="1px solid"
-            borderColor="waba.border"
+            borderColor="var(--waba-line)"
             shadow="0 8px 32px -4px rgba(26,28,30,0.04)"
         >
             <Grid templateColumns={{ base: "1fr", lg: "1fr auto" }} gap={8} alignItems="center">
@@ -136,27 +136,27 @@ export default function ProfileSection({
                         h={{ base: "64px", md: "80px" }}
                         iconSize={32}
                         border="3px solid"
-                        borderColor="waba.purple"
+                        borderColor="#6338A9"
                         boxShadow="md"
                     />
 
                     <VStack align="start" gap={2} flex={1}>
                         <HStack gap={2} flexWrap="wrap">
-                            <Heading fontSize={{ base: "20px", md: "24px" }} fontWeight="700" color="waba.charcoal">
+                            <Heading fontSize={{ base: "20px", md: "24px" }} fontWeight="700" color="var(--waba-ink)">
                                 {profile?.nickname || '회원'}
                             </Heading>
 
                             {profile?.mentor_badge && profile.mentor_badge !== 'NONE' && (
                                 <Badge
-                                    bg="waba.purpleLight"
-                                    color="waba.purple"
+                                    bg="var(--waba-purple-soft)"
+                                    color="var(--waba-purple-text)"
                                     px={2.5}
                                     py={1}
                                     borderRadius="full"
                                     fontSize="11px"
                                     fontWeight="700"
                                     border="1px solid"
-                                    borderColor="waba.purple/20"
+                                    borderColor="var(--waba-purple-border)"
                                 >
                                     STYLE MENTOR
                                 </Badge>
@@ -164,81 +164,81 @@ export default function ProfileSection({
 
                             {isMultiSpecies && (
                                 <Badge
-                                    bg="orange.50"
-                                    color="orange.700"
+                                    bg="rgba(245, 158, 11, 0.14)"
+                                    color="#F59E0B"
                                     px={2.5}
                                     py={1}
                                     borderRadius="full"
                                     fontSize="11px"
                                     fontWeight="600"
                                     border="1px solid"
-                                    borderColor="orange.200"
+                                    borderColor="rgba(245, 158, 11, 0.32)"
                                 >
                                     ✨ 다종 합사 가구
                                 </Badge>
                             )}
                         </HStack>
 
-                        <Text fontSize="13px" color="waba.faint">
+                        <Text fontSize="13px" color="var(--waba-ink-3)">
                             {profile?.email}
                         </Text>
 
-                        <Text fontSize="14px" color="waba.charcoal" mt={1} maxW="600px">
+                        <Text fontSize="14px" color="var(--waba-ink-2)" mt={1} maxW="600px">
                             {profile?.bio || '소개글이 아직 없습니다. 내 아이들과의 공간을 기록해보세요.'}
                         </Text>
 
                         {/* 활동 아카이브 지표 (팔로워 대신 노출) */}
-                        <HStack gap={4} mt={3} pt={3} borderTop="1px solid" w="full" borderColor="blackAlpha.50" flexWrap="wrap">
+                        <HStack gap={4} mt={3} pt={3} borderTop="1px solid" w="full" borderColor="var(--waba-line)" flexWrap="wrap">
                             <Box
                                 as="button"
                                 onClick={() => onSelectTab('post')}
                                 cursor="pointer"
                                 fontSize="13px"
-                                color={activeTab === 'post' ? 'waba.purple' : 'waba.charcoal'}
+                                color={activeTab === 'post' ? 'var(--waba-purple-text)' : 'var(--waba-ink-2)'}
                                 fontWeight={activeTab === 'post' ? '700' : '500'}
                                 transition="all 0.2s"
-                                _hover={{ color: 'waba.purple' }}
+                                _hover={{ color: 'var(--waba-purple-text)' }}
                             >
                                 작성한 글 <Text as="span" fontWeight="700" ml={1}>{postCount}</Text>
                             </Box>
-                            <Text color="gray.300">•</Text>
+                            <Text color="var(--waba-ink-3)">•</Text>
                             <Box
                                 as="button"
                                 onClick={() => onSelectTab('bookmark')}
                                 cursor="pointer"
                                 fontSize="13px"
-                                color={activeTab === 'bookmark' ? 'waba.purple' : 'waba.charcoal'}
+                                color={activeTab === 'bookmark' ? 'var(--waba-purple-text)' : 'var(--waba-ink-2)'}
                                 fontWeight={activeTab === 'bookmark' ? '700' : '500'}
                                 transition="all 0.2s"
-                                _hover={{ color: 'waba.purple' }}
+                                _hover={{ color: 'var(--waba-purple-text)' }}
                             >
                                 스크랩 <Text as="span" fontWeight="700" ml={1}>{bookmarkCount}</Text>
                             </Box>
-                            <Text color="gray.300">•</Text>
+                            <Text color="var(--waba-ink-3)">•</Text>
                             <Box
                                 as="button"
                                 onClick={() => onSelectTab('like')}
                                 cursor="pointer"
                                 fontSize="13px"
-                                color={activeTab === 'like' ? 'waba.purple' : 'waba.charcoal'}
+                                color={activeTab === 'like' ? 'var(--waba-purple-text)' : 'var(--waba-ink-2)'}
                                 fontWeight={activeTab === 'like' ? '700' : '500'}
                                 transition="all 0.2s"
-                                _hover={{ color: 'waba.purple' }}
+                                _hover={{ color: 'var(--waba-purple-text)' }}
                             >
                                 좋아요 <Text as="span" fontWeight="700" ml={1}>{likeCount}</Text>
                             </Box>
                             {draftCount > 0 && (
                                 <>
-                                    <Text color="gray.300">•</Text>
+                                    <Text color="var(--waba-ink-3)">•</Text>
                                     <Box
                                         as="button"
                                         onClick={() => onSelectTab('draft')}
                                         cursor="pointer"
                                         fontSize="13px"
-                                        color={activeTab === 'draft' ? 'waba.purple' : 'orange.600'}
+                                        color={activeTab === 'draft' ? 'var(--waba-purple-text)' : '#F59E0B'}
                                         fontWeight="700"
                                         transition="all 0.2s"
-                                        _hover={{ color: 'waba.purple' }}
+                                        _hover={{ color: 'var(--waba-purple-text)' }}
                                     >
                                         임시저장 <Text as="span" ml={1}>{draftCount}</Text>
                                     </Box>
@@ -253,21 +253,21 @@ export default function ProfileSection({
                     <Box
                         p={4}
                         borderRadius="20px"
-                        bg="linear-gradient(135deg, #F3EDFF 0%, #FAF7FF 100%)"
+                        bg="var(--waba-purple-soft)"
                         border="1px solid"
-                        borderColor="waba.purple/20"
+                        borderColor="var(--waba-purple-border)"
                         minW="180px"
                     >
                         <HStack justify="space-between" mb={1}>
-                            <Text fontSize="11px" fontWeight="700" color="waba.purple" letterSpacing="0.05em">
-                                WABA REWARD
+                            <Text fontSize="11px" fontWeight="700" color="var(--waba-purple-text)" letterSpacing="0.05em">
+                                WABALOG REWARD
                             </Text>
-                            <LuSparkles size={14} color="#6338A9" />
+                            <LuSparkles size={14} color="#A984EE" />
                         </HStack>
-                        <Text fontSize="22px" fontWeight="800" color="waba.charcoal">
-                            {(profile?.reward_points ?? 0).toLocaleString()} <Text as="span" fontSize="14px" fontWeight="600" color="waba.purple">P</Text>
+                        <Text fontSize="22px" fontWeight="800" color="var(--waba-ink)">
+                            {(profile?.reward_points ?? 0).toLocaleString()} <Text as="span" fontSize="14px" fontWeight="600" color="var(--waba-purple-text)">P</Text>
                         </Text>
-                        <Text fontSize="11px" color="waba.faint" mt={0.5}>
+                        <Text fontSize="11px" color="var(--waba-ink-3)" mt={0.5}>
                             핀 태그 구매 리워드
                         </Text>
                     </Box>
@@ -277,12 +277,12 @@ export default function ProfileSection({
                             variant="outline"
                             size="sm"
                             rounded="full"
-                            borderColor="waba.border"
-                            color="waba.charcoal"
+                            borderColor="var(--waba-line)"
+                            color="var(--waba-ink)"
                             px={4}
                             fontSize="12px"
                             fontWeight="600"
-                            _hover={{ bg: 'waba.subtle', borderColor: 'waba.charcoal' }}
+                            _hover={{ bg: 'var(--waba-surface)', borderColor: 'var(--waba-ink-3)' }}
                             onClick={onOpenEditProfile}
                         >
                             <Edit3 size={13} style={{ marginRight: '4px' }} />
@@ -290,14 +290,14 @@ export default function ProfileSection({
                         </Button>
 
                         <Button
-                            bg="waba.charcoal"
-                            color="white"
+                            bg="var(--waba-ink)"
+                            color="var(--waba-bg)"
                             size="sm"
                             rounded="full"
                             px={4}
                             fontSize="12px"
                             fontWeight="600"
-                            _hover={{ bg: '#2D3033' }}
+                            _hover={{ bg: '#6338A9', color: '#FFFFFF' }}
                             onClick={() => router.push('/post/register')}
                         >
                             <Plus size={13} style={{ marginRight: '4px' }} />
@@ -312,7 +312,7 @@ export default function ProfileSection({
                 mt={6}
                 pt={4}
                 borderTop="1px solid"
-                borderColor="blackAlpha.50"
+                borderColor="var(--waba-line)"
                 align={{ base: "flex-start", sm: "center" }}
                 justify="space-between"
                 gap={4}
@@ -324,8 +324,8 @@ export default function ProfileSection({
                         w="28px"
                         h="28px"
                         borderRadius="xl"
-                        bg="waba.purpleLight"
-                        color="waba.purple"
+                        bg="var(--waba-purple-soft)"
+                        color="var(--waba-purple-text)"
                         display="flex"
                         alignItems="center"
                         justifyContent="center"
@@ -334,10 +334,10 @@ export default function ProfileSection({
                         <Sparkles size={14} />
                     </Box>
                     <Box>
-                        <Text fontSize="13px" fontWeight="700" color="waba.charcoal">
+                        <Text fontSize="13px" fontWeight="700" color="var(--waba-ink)">
                             게시글 작성 시 건강 수첩 AI 자동 기록
                         </Text>
-                        <Text fontSize="12px" color="waba.faint" mt={0.5} lineHeight="relaxed">
+                        <Text fontSize="12px" color="var(--waba-ink-3)" mt={0.5} lineHeight="relaxed">
                             ON 설정 시 게시글을 올릴 때 병원·건강 내용을 AI가 감지하면 묻지 않고 자동으로 수첩에 기록합니다. (글쓰기 화면에서 건별로 끄거나 켤 수 있습니다)
                         </Text>
                     </Box>
@@ -354,7 +354,7 @@ export default function ProfileSection({
                     <Switch.Control>
                         <Switch.Thumb />
                     </Switch.Control>
-                    <Switch.Label fontSize="12px" fontWeight="700" color={autoJournalEnabled ? "waba.purple" : "waba.faint"}>
+                    <Switch.Label fontSize="12px" fontWeight="700" color={autoJournalEnabled ? "var(--waba-purple-text)" : "var(--waba-ink-3)"}>
                         {autoJournalEnabled ? "ON" : "OFF"}
                     </Switch.Label>
                 </Switch.Root>

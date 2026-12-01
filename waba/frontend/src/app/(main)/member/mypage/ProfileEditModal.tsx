@@ -343,7 +343,7 @@ export default function ProfileEditModal({
                                         프로필 수정
                                     </Dialog.Title>
                                     <Text fontSize="12px" color="var(--waba-ink-3)" mt={0.5}>
-                                        WABA 커뮤니티에서 다른 집사들에게 보여질 프로필을 설정합니다
+                                        와바로그 커뮤니티에서 다른 집사들에게 보여질 프로필을 설정합니다
                                     </Text>
                                 </Box>
                             )}

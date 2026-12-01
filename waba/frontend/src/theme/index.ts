@@ -19,6 +19,10 @@ const customConfig = defineConfig({
       '--waba-scroll-track': '#FAFBFD',
       '--waba-scroll-thumb': '#D4D4DC',
       '--waba-scroll-thumb-hover': '#A8A8B6',
+      '--waba-otp-stage': '#F5F5F7',
+      '--waba-otp-slot': '#FFFFFF',
+      '--waba-otp-slot-active': '#ECEAEF',
+      '--waba-otp-slot-error': '#FEE2E2',
     },
     '[data-theme="dark"]': {
       '--waba-bg': '#0F1014',
@@ -37,12 +41,28 @@ const customConfig = defineConfig({
       '--waba-scroll-track': '#0F1014',
       '--waba-scroll-thumb': '#2D3140',
       '--waba-scroll-thumb-hover': '#464C64',
+      '--waba-otp-stage': '#17171A',
+      '--waba-otp-slot': '#262830',
+      '--waba-otp-slot-active': '#3A3D49',
+      '--waba-otp-slot-error': '#3D1F24',
     },
     html: {
       colorScheme: 'light',
     },
     'html[data-theme="dark"]': {
       colorScheme: 'dark',
+    },
+    '*::selection': {
+      background: 'rgba(99, 56, 169, 0.22)',
+      color: '#111115',
+    },
+    '[data-theme="dark"] *::selection': {
+      background: '#6338A9',
+      color: '#FFFFFF',
+    },
+    option: {
+      backgroundColor: 'var(--waba-card)',
+      color: 'var(--waba-ink)',
     },
     '*': {
       scrollbarWidth: 'thin',

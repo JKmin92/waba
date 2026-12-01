@@ -196,7 +196,7 @@ export default function AdminShell({ children }: AdminShellProps) {
                         <HStack justify="space-between" align="center">
                             <HStack gap={2}>
                                 <Text fontSize="22px" fontWeight="900" letterSpacing="-0.04em" color="var(--waba-ink)">
-                                    WABA.
+                                    WABALOG.
                                 </Text>
                                 <Box
                                     bg="var(--waba-purple-soft)"
@@ -226,7 +226,7 @@ export default function AdminShell({ children }: AdminShellProps) {
                                 관리자 로그인
                             </Text>
                             <Text fontSize="12.5px" color="var(--waba-ink-3)" mt={1}>
-                                WABA 운영 대시보드 접근을 위해 관리자 계정으로 로그인하세요.
+                                WABALOG 운영 대시보드 접근을 위해 관리자 계정으로 로그인하세요.
                             </Text>
                         </Box>
 
@@ -377,7 +377,7 @@ export default function AdminShell({ children }: AdminShellProps) {
                     <Link href="/admin" onClick={() => setMobileMenuOpen(false)}>
                         <HStack gap={2}>
                             <Text fontSize="20px" fontWeight="900" letterSpacing="-0.04em" color="var(--waba-ink)">
-                                WABA.
+                                WABALOG.
                             </Text>
                             <Box
                                 bg="var(--waba-purple-soft)"
@@ -589,7 +589,7 @@ export default function AdminShell({ children }: AdminShellProps) {
                 <Link href="/admin">
                     <HStack gap={2}>
                         <Text fontSize="18px" fontWeight="900" letterSpacing="-0.04em" color="var(--waba-ink)">
-                            WABA.
+                            WABALOG.
                         </Text>
                         <Box
                             bg="var(--waba-purple-soft)"

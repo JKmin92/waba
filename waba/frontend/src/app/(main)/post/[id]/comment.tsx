@@ -328,7 +328,7 @@ export default function Comment({
                     >
                         등록순
                     </Button>
-                    <Text color="gray.300">·</Text>
+                    <Text color="var(--waba-ink-3)">·</Text>
                     <Button
                         size="xs"
                         variant="ghost"
@@ -338,7 +338,7 @@ export default function Comment({
                     >
                         최신순
                     </Button>
-                    <Text color="gray.300">·</Text>
+                    <Text color="var(--waba-ink-3)">·</Text>
                     <Button
                         size="xs"
                         variant="ghost"
@@ -391,7 +391,7 @@ export default function Comment({
                             }}
                             _focus={{ outline: 'none' }}
                         />
-                        <HStack justify="space-between" pt={2} borderTop="1px solid" borderColor="blackAlpha.50">
+                        <HStack justify="space-between" pt={2} borderTop="1px solid" borderColor="var(--waba-line)">
                             <HStack
                                 as="label"
                                 cursor="pointer"

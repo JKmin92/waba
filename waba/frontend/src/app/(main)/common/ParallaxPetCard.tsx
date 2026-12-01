@@ -414,6 +414,7 @@ export default function ParallaxPetCard({
     );
 
     const tierBadgeLabel = TIER_LABEL[tier];
+    const isPostAvailable = card.post_available !== false && Boolean(card.post_id);
 
     return (
         <Box
@@ -629,27 +630,45 @@ export default function ParallaxPetCard({
                             </Text>
                         </HStack>
 
-                        <Button
-                            size="xs"
-                            h="34px"
-                            borderRadius="full"
-                            bg={
-                                isGold
-                                    ? 'linear-gradient(135deg, #27221A 0%, #3A3122 100%)'
-                                    : '#6338A9'
-                            }
-                            border={isGold ? '1px solid rgba(212, 175, 106, 0.45)' : 'none'}
-                            color={isGold ? '#F0DFB8' : '#FFFFFF'}
-                            _hover={isGold ? { opacity: 0.92 } : { bg: '#522B8F' }}
-                            gap={1}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                router.push(`/post/${card.post_id}`);
-                            }}
-                        >
-                            원본 게시글 보기
-                            <LuArrowUpRight size={14} />
-                        </Button>
+                        {isPostAvailable ? (
+                            <Button
+                                size="xs"
+                                h="34px"
+                                borderRadius="full"
+                                bg={
+                                    isGold
+                                        ? 'linear-gradient(135deg, #27221A 0%, #3A3122 100%)'
+                                        : '#6338A9'
+                                }
+                                border={isGold ? '1px solid rgba(212, 175, 106, 0.45)' : 'none'}
+                                color={isGold ? '#F0DFB8' : '#FFFFFF'}
+                                _hover={isGold ? { opacity: 0.92 } : { bg: '#522B8F' }}
+                                gap={1}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    router.push(`/post/${card.post_id}`);
+                                }}
+                            >
+                                원본 게시글 보기
+                                <LuArrowUpRight size={14} />
+                            </Button>
+                        ) : (
+                            <Button
+                                size="xs"
+                                h="34px"
+                                borderRadius="full"
+                                disabled
+                                bg={isGold ? 'rgba(255, 255, 255, 0.05)' : 'var(--waba-surface)'}
+                                border="1px solid"
+                                borderColor={isGold ? 'rgba(212, 175, 106, 0.2)' : 'var(--waba-line)'}
+                                color={isGold ? 'rgba(248, 250, 252, 0.55)' : 'var(--waba-ink-3)'}
+                                fontWeight="600"
+                                cursor="default"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                원본 게시글이 삭제되었어요
+                            </Button>
+                        )}
                     </VStack>
                 </Flex>
             </Box>

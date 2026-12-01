@@ -1,7 +1,7 @@
 import db from '../../config/db.js';
 import crypto from 'crypto';
 import { generateNoteCode } from '../../utils/simpleUtils.js';
-import { deleteProfileImageFile, deletePostFolder } from '../../utils/imageUtils.js';
+import { deleteProfileImageFile, deletePostFolder, deleteCardImageFileAndPruneEmptyDir } from '../../utils/imageUtils.js';
 
 export const checkNickname = async (nickname) => {
     const sql = `SELECT COUNT(*) AS count FROM users WHERE nickname = ?`;
@@ -10,8 +10,8 @@ export const checkNickname = async (nickname) => {
 };
 
 export const checkEmail = async (email) => {
-    const sql = `SELECT COUNT(*) AS count FROM users WHERE email = ?`;
-    const [rows] = await db.query(sql, [email]);
+    const sql = `SELECT COUNT(*) AS count FROM user_identities WHERE provider = 'LOCAL' AND provider_uid = ?`;
+    const [rows] = await db.query(sql, [String(email || '').toLowerCase().trim()]);
     return rows[0].count > 0;
 };
 
@@ -61,13 +61,40 @@ export const insertUserIdentity = async (identity) => {
     return result.affectedRows;
 };
 
+export const findUserById = async (userId) => {
+    const sql = `
+        SELECT id, email, nickname, role, mentor_badge, reward_points, status, profile_image_url, withdrawn_at, withdrawn_purged_at, created_at
+        FROM users
+        WHERE id = ?
+        LIMIT 1
+    `;
+    const [rows] = await db.query(sql, [userId]);
+    return rows[0] || null;
+};
+
 export const findUserByEmail = async (email) => {
     const sql = `
         SELECT id, email, nickname, role, mentor_badge, reward_points, status, profile_image_url, withdrawn_at, withdrawn_purged_at, created_at
         FROM users 
         WHERE email = ?
+        LIMIT 1
     `;
     const [rows] = await db.query(sql, [email]);
+    return rows[0] || null;
+};
+
+export const findLocalUserByEmail = async (email) => {
+    const sql = `
+        SELECT
+            u.id, u.email, u.nickname, u.role, u.mentor_badge,
+            u.reward_points, u.status, u.profile_image_url,
+            u.withdrawn_at, u.withdrawn_purged_at, u.created_at
+        FROM users u
+        JOIN user_identities ui ON u.id = ui.user_id
+        WHERE ui.provider = 'LOCAL' AND ui.provider_uid = ?
+        LIMIT 1
+    `;
+    const [rows] = await db.query(sql, [String(email || '').toLowerCase().trim()]);
     return rows[0] || null;
 };
 
@@ -76,6 +103,7 @@ export const getUserIdentitiesByUserId = async (userId) => {
         SELECT id, user_id, provider, provider_uid, provider_email, created_at
         FROM user_identities
         WHERE user_id = ?
+        ORDER BY (CASE WHEN provider = 'LOCAL' THEN 0 ELSE 1 END) ASC, created_at ASC, id ASC
     `;
     const [rows] = await db.query(sql, [userId]);
     return rows;
@@ -96,13 +124,23 @@ export const findUserByIdentityProviderUid = async (provider, providerUid) => {
         SELECT 
             u.id, u.email, u.nickname, u.role, u.mentor_badge, 
             u.reward_points, u.status, u.profile_image_url,
-            ui.provider, ui.provider_uid
+            u.withdrawn_at, u.withdrawn_purged_at,
+            ui.provider, ui.provider_uid, ui.provider_email
         FROM users u
         JOIN user_identities ui ON u.id = ui.user_id
         WHERE ui.provider = ? AND ui.provider_uid = ?
+        LIMIT 1
     `;
     const [rows] = await db.query(sql, [provider, providerUid]);
     return rows[0] || null;
+};
+
+export const deleteUserIdentity = async (userId, provider) => {
+    const [result] = await db.query(
+        `DELETE FROM user_identities WHERE user_id = ? AND provider = ?`,
+        [userId, provider]
+    );
+    return result.affectedRows > 0;
 };
 
 export const findUserByIdentity = async (email, provider = 'LOCAL') => {
@@ -228,7 +266,7 @@ export const getUserProfile = async (userId) => {
         `SELECT provider, provider_email, created_at
          FROM user_identities
          WHERE user_id = ?
-         ORDER BY created_at ASC`,
+         ORDER BY (CASE WHEN provider = 'LOCAL' THEN 0 ELSE 1 END) ASC, created_at ASC, id ASC`,
         [userId]
     );
     const identities = identityRows.map((row) => ({
@@ -1735,8 +1773,23 @@ export const purgeSingleWithdrawnUser = async (userId) => {
     try {
         await db.query(`DELETE FROM notifications WHERE recipient_user_id = ?`, [userId]);
         await db.query(`DELETE FROM qna_inquiries WHERE user_id = ?`, [userId]);
+        const [userCards] = await db.query(
+            `SELECT post_id, image_url FROM pet_cards WHERE user_id = ?`,
+            [userId]
+        );
         await db.query(`DELETE FROM pet_cards WHERE user_id = ?`, [userId]);
         await db.query(`DELETE FROM pet_card_eval_logs WHERE user_id = ?`, [userId]);
+
+        for (const card of userCards) {
+            if (!card.image_url) continue;
+            const [postExists] = await db.query(
+                `SELECT id FROM posts WHERE id = ? LIMIT 1`,
+                [card.post_id]
+            );
+            if (postExists.length === 0) {
+                await deleteCardImageFileAndPruneEmptyDir(card.image_url);
+            }
+        }
     } catch {
         // ignore
     }
@@ -1782,4 +1835,98 @@ export const cleanupExpiredWithdrawnUsers = async () => {
     }
 
     return { purgedUsers };
+};
+
+export const createEmailOtp = async ({ email, purpose = 'SIGNUP', codeHash, ttlSeconds = 300 }) => {
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    const sql = `
+        INSERT INTO email_otp_verifications (email, purpose, code_hash, expires_at)
+        VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL ? SECOND))
+    `;
+    const [result] = await db.query(sql, [normalizedEmail, purpose, codeHash, Number(ttlSeconds)]);
+    return result.insertId;
+};
+
+export const deleteEmailOtpById = async (id) => {
+    await db.query(`DELETE FROM email_otp_verifications WHERE id = ?`, [id]);
+};
+
+export const getLatestEmailOtp = async (email, purpose = 'SIGNUP') => {
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    const sql = `
+        SELECT
+            id, email, purpose, code_hash, attempts, expires_at, verified_at,
+            verification_token_hash, verification_expires_at, used_at, created_at,
+            TIMESTAMPDIFF(SECOND, created_at, NOW()) AS elapsed_seconds,
+            (expires_at <= NOW()) AS is_expired
+        FROM email_otp_verifications
+        WHERE email = ? AND purpose = ?
+        ORDER BY created_at DESC, id DESC
+        LIMIT 1
+    `;
+    const [rows] = await db.query(sql, [normalizedEmail, purpose]);
+    return rows[0] || null;
+};
+
+export const countRecentEmailOtps = async (email, purpose = 'SIGNUP', windowMinutes = 60) => {
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    const sql = `
+        SELECT COUNT(*) AS cnt
+        FROM email_otp_verifications
+        WHERE email = ?
+          AND purpose = ?
+          AND created_at >= DATE_SUB(NOW(), INTERVAL ? MINUTE)
+    `;
+    const [[row]] = await db.query(sql, [normalizedEmail, purpose, Number(windowMinutes)]);
+    return Number(row?.cnt || 0);
+};
+
+export const incrementEmailOtpAttempts = async (id) => {
+    await db.query(
+        `UPDATE email_otp_verifications SET attempts = attempts + 1 WHERE id = ?`,
+        [id]
+    );
+};
+
+export const markEmailOtpVerified = async (id, verificationTokenHash, tokenTtlMinutes = 15) => {
+    await db.query(
+        `UPDATE email_otp_verifications
+         SET verified_at = NOW(),
+             verification_token_hash = ?,
+             verification_expires_at = DATE_ADD(NOW(), INTERVAL ? MINUTE)
+         WHERE id = ?`,
+        [verificationTokenHash, Number(tokenTtlMinutes), id]
+    );
+};
+
+export const findValidVerifiedEmailOtp = async (email, verificationTokenHash, purpose = 'SIGNUP') => {
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    const sql = `
+        SELECT id, email, purpose, verified_at, verification_expires_at, used_at
+        FROM email_otp_verifications
+        WHERE email = ?
+          AND purpose = ?
+          AND verification_token_hash = ?
+          AND verified_at IS NOT NULL
+          AND used_at IS NULL
+          AND verification_expires_at > NOW()
+        ORDER BY verified_at DESC, id DESC
+        LIMIT 1
+    `;
+    const [rows] = await db.query(sql, [normalizedEmail, purpose, verificationTokenHash]);
+    return rows[0] || null;
+};
+
+export const markEmailOtpUsed = async (id) => {
+    const [result] = await db.query(
+        `UPDATE email_otp_verifications SET used_at = NOW() WHERE id = ? AND used_at IS NULL`,
+        [id]
+    );
+    return result.affectedRows > 0;
+};
+
+export const cleanupOldEmailOtps = async () => {
+    await db.query(
+        `DELETE FROM email_otp_verifications WHERE created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)`
+    );
 };

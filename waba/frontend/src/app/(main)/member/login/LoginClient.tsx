@@ -5,6 +5,7 @@ import { Eye, EyeOff } from "lucide-react"
 import { useState } from "react"
 import axiosInstance from "@/utils/api"
 import { setAuthSession } from "@/utils/authUtils"
+import { startKakaoOAuth } from "@/utils/kakaoAuth"
 import { toaster } from "@/components/ui/toaster"
 
 export default function LoginClient({
@@ -23,6 +24,20 @@ export default function LoginClient({
     const [showPw, setShowPw] = useState(false)
     const [keepLogin, setKeepLogin] = useState(false)
     const [isLoading, setIsLoading] = useState(false)
+    const [isKakaoLoading, setIsKakaoLoading] = useState(false)
+
+    const handleKakaoLogin = async () => {
+        if (isKakaoLoading) return;
+        setIsKakaoLoading(true);
+        try {
+            const returnTo = typeof window !== 'undefined' ? window.location.pathname : '/';
+            await startKakaoOAuth('login', returnTo);
+        } catch (e: any) {
+            const message = e.response?.data?.message || e.message || '카카오 로그인을 시작하지 못했습니다.';
+            toaster.create({ title: message, type: 'error' });
+            setIsKakaoLoading(false);
+        }
+    }
 
     const handleEmailLogin = async () => {
         if (!email.trim() || !password) {
@@ -43,7 +58,7 @@ export default function LoginClient({
                 setAuthSession(res.data.accessToken, res.data.refreshToken, res.data.user);
                 toaster.create({
                     title: `반가워요, ${res.data.user.nickname}님!`,
-                    description: '와바에 오신 것을 환영합니다.',
+                    description: '와바로그에 오신 것을 환영합니다.',
                     type: 'success'
                 });
                 setOpen(false);
@@ -206,7 +221,16 @@ export default function LoginClient({
                     </Flex>
 
                     <VStack gap={3} align="stretch">
-                        <Button h="52px" borderRadius="full" bg="#FEE500" color="#191919" fontWeight="700">
+                        <Button
+                            type="button"
+                            h="52px"
+                            borderRadius="full"
+                            bg="#FEE500"
+                            color="#191919"
+                            fontWeight="700"
+                            loading={isKakaoLoading}
+                            onClick={handleKakaoLogin}
+                        >
                             <Image src="/image/member/login/kakao.svg" w="4" />
                             카카오로 시작하기
                         </Button>
@@ -227,7 +251,7 @@ export default function LoginClient({
             )}
 
             <Text textAlign="center" fontSize="12px" color="var(--waba-ink-3)" mt={6}>
-                아직 WABA 회원이 아니신가요?{" "}
+                아직 WABALOG 회원이 아니신가요?{" "}
                 <Span color="var(--waba-purple-text)" fontWeight="800" onClick={() => setModalType('join')} cursor="pointer">
                     회원가입하기 →
                 </Span>

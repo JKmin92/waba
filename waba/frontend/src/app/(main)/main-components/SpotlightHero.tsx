@@ -87,7 +87,7 @@ export default function SpotlightHero({
                 {spotlightThumbnail?.image_url ? (
                     <Image
                         src={spotlightThumbnail.image_url}
-                        alt={spotlightPost?.post?.title || 'WABA 스포트라이트'}
+                        alt={spotlightPost?.post?.title || 'WABALOG 스포트라이트'}
                         w="100%"
                         h="100%"
                         objectFit="cover"
@@ -121,7 +121,7 @@ export default function SpotlightHero({
                     right={{ base: '14px', md: '20px' }}
                     justify="space-between"
                     align="center"
-                    zIndex={2}
+                    zIndex={3}
                     gap={2}
                 >
                     <Badge
@@ -145,7 +145,7 @@ export default function SpotlightHero({
                         py="5px"
                         borderRadius="999px"
                     >
-                        {spotlightThumbnail?.is_ai_generated ? 'AI 큐레이션' : 'WABA LOOKBOOK'}
+                        {spotlightThumbnail?.is_ai_generated ? 'AI 큐레이션' : 'WABALOG LOOKBOOK'}
                     </Badge>
                 </Flex>
 
@@ -155,7 +155,7 @@ export default function SpotlightHero({
                     left={{ base: '16px', md: '22px' }}
                     right={{ base: '16px', md: '22px' }}
                     bottom={{ base: '16px', md: '20px' }}
-                    zIndex={2}
+                    zIndex={3}
                     align={{ base: 'flex-start', sm: 'flex-end' }}
                     justify="space-between"
                     direction={{ base: 'column', sm: 'row' }}
@@ -175,7 +175,7 @@ export default function SpotlightHero({
                         <Text fontSize="12px" opacity={0.9} mt="8px" truncate>
                             {spotlightPost?.user?.nickname
                                 ? `@${spotlightPost.user.nickname} · ♥ ${spotlightPost.post.like_count ?? 0} · 💬 ${spotlightPost.post.comment_count ?? 0}`
-                                : 'WABA 큐레이션 스포트라이트'}
+                                : 'WABALOG 큐레이션 스포트라이트'}
                         </Text>
                     </Box>
 

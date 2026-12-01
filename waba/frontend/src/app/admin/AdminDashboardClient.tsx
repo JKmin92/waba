@@ -325,7 +325,7 @@ export default function AdminDashboardClient() {
                         </Box>
                     </HStack>
                     <Text fontSize="13px" color="var(--waba-ink-3)" mt={0.5}>
-                        WABA 커뮤니티 및 AI 건강 수첩 실시간 운영 현황
+                        WABALOG 커뮤니티 및 AI 건강 수첩 실시간 운영 현황
                     </Text>
                 </Box>
 

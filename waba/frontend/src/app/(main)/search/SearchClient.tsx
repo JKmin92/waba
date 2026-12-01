@@ -666,6 +666,7 @@ export default function SearchClient() {
                                                             position="absolute"
                                                             top={3}
                                                             left={3}
+                                                            zIndex={3}
                                                             bg="rgba(15, 17, 23, 0.75)"
                                                             backdropFilter="blur(6px)"
                                                             color="#FFFFFF"

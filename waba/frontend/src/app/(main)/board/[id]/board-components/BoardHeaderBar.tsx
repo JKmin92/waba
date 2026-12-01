@@ -75,7 +75,7 @@ export default function BoardHeaderBar({
                         color="var(--waba-purple-text)"
                         letterSpacing="0.06em"
                     >
-                        WABA COMMUNITY
+                        WABALOG COMMUNITY
                     </Text>
                     <Heading
                         as="h1"

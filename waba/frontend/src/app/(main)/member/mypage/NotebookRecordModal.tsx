@@ -379,7 +379,7 @@ export default function NotebookRecordModal({
                                         <Input
                                             value={hospitalName}
                                             onChange={(e) => setHospitalName(e.target.value)}
-                                            placeholder="예: 와바 동물의료센터"
+                                            placeholder="예: 와바로그 동물의료센터"
                                             size="sm"
                                             h="38px"
                                             rounded="12px"

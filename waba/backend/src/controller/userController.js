@@ -43,8 +43,44 @@ export const joinUser = async (req, res, next) => {
         if (e.message === 'ALREADY_EXIST_NICKNAME') {
             return res.status(409).json({ message: '이미 사용 중인 닉네임입니다.' });
         }
-        if (e.status === 400) {
-            return res.status(400).json({ success: false, code: e.code, message: e.message });
+        if (e.status) {
+            return res.status(e.status).json({ success: false, code: e.code, message: e.message });
+        }
+        next(e);
+    }
+};
+
+export const sendSignupEmailOtp = async (req, res, next) => {
+    try {
+        const { email } = req.body || {};
+        const result = await userService.sendSignupEmailOtp(email);
+        return res.status(200).json(result);
+    } catch (e) {
+        if (e.status) {
+            return res.status(e.status).json({
+                success: false,
+                code: e.code,
+                message: e.message,
+                ...(e.retryAfter !== undefined ? { retryAfter: e.retryAfter } : {}),
+            });
+        }
+        next(e);
+    }
+};
+
+export const verifySignupEmailOtp = async (req, res, next) => {
+    try {
+        const { email, code } = req.body || {};
+        const result = await userService.verifySignupEmailOtp(email, code);
+        return res.status(200).json(result);
+    } catch (e) {
+        if (e.status) {
+            return res.status(e.status).json({
+                success: false,
+                code: e.code,
+                message: e.message,
+                ...(e.remainingAttempts !== undefined ? { remainingAttempts: e.remainingAttempts } : {}),
+            });
         }
         next(e);
     }
@@ -711,6 +747,90 @@ export const updateAutoJournalSetting = async (req, res, next) => {
             auto_journal_enabled
         });
     } catch (e) {
+        next(e);
+    }
+};
+
+export const disconnectSocialIdentity = async (req, res, next) => {
+    try {
+        const userId = req.user?.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: '로그인이 필요한 서비스입니다.' });
+        }
+        const { provider } = req.params;
+        const identities = await userService.disconnectSocialIdentity(userId, provider);
+        return res.status(200).json({
+            success: true,
+            identities
+        });
+    } catch (e) {
+        if (e.status) {
+            return res.status(e.status).json({ success: false, code: e.code, message: e.message });
+        }
+        next(e);
+    }
+};
+
+export const getKakaoAuthorizeUrl = async (req, res, next) => {
+    try {
+        const { mode, returnTo, origin } = req.query || {};
+        const result = userService.createKakaoAuthorizeUrl({ mode, returnTo, origin });
+        return res.status(200).json({ success: true, ...result });
+    } catch (e) {
+        if (e.status) {
+            return res.status(e.status).json({ success: false, code: e.code, message: e.message });
+        }
+        next(e);
+    }
+};
+
+export const handleKakaoLoginCallback = async (req, res, next) => {
+    try {
+        const { code, state } = req.body || {};
+        const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+        const result = await userService.handleKakaoLoginCallback({ code, state, clientIp });
+        return res.status(200).json({ success: true, ...result });
+    } catch (e) {
+        if (e.status) {
+            return res.status(e.status).json({ success: false, code: e.code, message: e.message });
+        }
+        next(e);
+    }
+};
+
+export const completeSocialSignup = async (req, res, next) => {
+    try {
+        const { signupToken, nickname, email, agreeMarketing } = req.body || {};
+        const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+        const result = await userService.completeSocialSignup({
+            signupToken,
+            nickname,
+            email,
+            agreeMarketing,
+            clientIp,
+        });
+        return res.status(201).json({ success: true, ...result });
+    } catch (e) {
+        if (e.status) {
+            return res.status(e.status).json({ success: false, code: e.code, message: e.message });
+        }
+        next(e);
+    }
+};
+
+export const handleKakaoLinkCallback = async (req, res, next) => {
+    try {
+        const userId = req.user?.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: '로그인이 필요한 서비스입니다.' });
+        }
+        const { code, state } = req.body || {};
+        const result = await userService.handleKakaoLinkCallback({ userId, code, state });
+        return res.status(200).json(result);
+    } catch (e) {
+        if (e.status) {
+            return res.status(e.status).json({ success: false, code: e.code, message: e.message });
+        }
         next(e);
     }
 };

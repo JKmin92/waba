@@ -174,7 +174,7 @@ export default function PostDetail({ postId }: { postId: string }) {
     const contentCountStyle = {
         w: '92px',
         border: '1px solid',
-        borderColor: 'waba.border',
+        borderColor: 'var(--waba-line)',
         rounded: 'full',
         py: '1.5',
         display: 'flex',

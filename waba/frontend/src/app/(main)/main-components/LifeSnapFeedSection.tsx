@@ -148,6 +148,7 @@ export default function LifeSnapFeedSection({ posts }: LifeSnapFeedSectionProps)
                                             position="absolute"
                                             top={{ base: '8px', md: '12px' }}
                                             left={{ base: '8px', md: '12px' }}
+                                            zIndex={3}
                                             gap={0}
                                             title={postPets.map((p) => p.name).join(', ')}
                                         >
@@ -196,6 +197,7 @@ export default function LifeSnapFeedSection({ posts }: LifeSnapFeedSectionProps)
                                             position="absolute"
                                             top={{ base: '8px', md: '12px' }}
                                             left={{ base: '8px', md: '12px' }}
+                                            zIndex={3}
                                             bg="var(--waba-glass-btn)"
                                             backdropFilter="blur(8px)"
                                             fontSize={{ base: '10px', md: '11px' }}
@@ -216,6 +218,7 @@ export default function LifeSnapFeedSection({ posts }: LifeSnapFeedSectionProps)
                                         position="absolute"
                                         top={{ base: '8px', md: '12px' }}
                                         right={{ base: '8px', md: '12px' }}
+                                        zIndex={3}
                                         w={{ base: '28px', md: '32px' }}
                                         h={{ base: '28px', md: '32px' }}
                                         borderRadius="full"

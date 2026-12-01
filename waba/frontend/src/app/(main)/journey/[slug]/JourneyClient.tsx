@@ -86,12 +86,12 @@ interface PublicJourneyData {
 }
 
 const CATEGORY_STYLE: Record<string, { label: string; icon: any; color: string; bg: string }> = {
-    SURGERY: { label: '수술 · 치료', icon: Activity, color: '#7B5CFA', bg: '#F3EFFF' },
-    VACCINE: { label: '예방접종', icon: Syringe, color: '#0EA5E9', bg: '#E0F2FE' },
-    CHECKUP: { label: '정기검진', icon: Stethoscope, color: '#10B981', bg: '#D1FAE5' },
-    WEIGHT: { label: '체중 측정', icon: Sparkles, color: '#F59E0B', bg: '#FEF3C7' },
-    EVENT: { label: '생애 이벤트', icon: Calendar, color: '#EC4899', bg: '#FCE7F3' },
-    OTHER: { label: '기타 기록', icon: Clock, color: '#6E6E78', bg: '#F4F4F6' },
+    SURGERY: { label: '수술 · 치료', icon: Activity, color: '#A984EE', bg: 'rgba(123, 92, 250, 0.14)' },
+    VACCINE: { label: '예방접종', icon: Syringe, color: '#0EA5E9', bg: 'rgba(14, 165, 233, 0.14)' },
+    CHECKUP: { label: '정기검진', icon: Stethoscope, color: '#10B981', bg: 'rgba(16, 185, 129, 0.14)' },
+    WEIGHT: { label: '체중 측정', icon: Sparkles, color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.14)' },
+    EVENT: { label: '생애 이벤트', icon: Calendar, color: '#EC4899', bg: 'rgba(236, 72, 153, 0.14)' },
+    OTHER: { label: '기타 기록', icon: Clock, color: 'var(--waba-ink-2)', bg: 'var(--waba-surface)' },
 };
 
 export default function JourneyClient({ slug }: { slug: string }) {
@@ -224,10 +224,10 @@ export default function JourneyClient({ slug }: { slug: string }) {
 
     if (loading) {
         return (
-            <Box minH="100vh" bg="#FAFAFC" display="flex" alignItems="center" justifyContent="center">
+            <Box minH="100vh" bg="var(--waba-bg)" display="flex" alignItems="center" justifyContent="center">
                 <VStack gap={3}>
-                    <Spinner size="xl" color="waba.purple" />
-                    <Text fontSize="13px" fontWeight="semibold" color="fg.subtle">
+                    <Spinner size="xl" color="#6338A9" />
+                    <Text fontSize="13px" fontWeight="semibold" color="var(--waba-ink-3)">
                         치료 여정을 불러오는 중입니다...
                     </Text>
                 </VStack>
@@ -237,17 +237,17 @@ export default function JourneyClient({ slug }: { slug: string }) {
 
     if (!journey) {
         return (
-            <Box minH="100vh" bg="#FAFAFC" display="flex" alignItems="center" justifyContent="center" p={4}>
+            <Box minH="100vh" bg="var(--waba-bg)" display="flex" alignItems="center" justifyContent="center" p={4}>
                 <VStack gap={4} maxW="400px" textAlign="center">
                     <Text fontSize="48px">🔍</Text>
-                    <Heading fontSize="20px" fontWeight="800" color="charcoal">
+                    <Heading fontSize="20px" fontWeight="800" color="var(--waba-ink)">
                         치료기를 찾을 수 없습니다
                     </Heading>
-                    <Text fontSize="13px" color="fg.subtle">
+                    <Text fontSize="13px" color="var(--waba-ink-3)">
                         비공개 상태이거나 삭제된 치료기일 수 있습니다.
                     </Text>
-                    <Button asChild bg="charcoal" color="white" rounded="full" px={6} size="sm">
-                        <Link href="/">WABA 홈으로 이동</Link>
+                    <Button asChild bg="var(--waba-ink)" color="var(--waba-bg)" rounded="full" px={6} size="sm">
+                        <Link href="/">WABALOG 홈으로 이동</Link>
                     </Button>
                 </VStack>
             </Box>
@@ -258,16 +258,16 @@ export default function JourneyClient({ slug }: { slug: string }) {
     const dayCount = calculateDays(journey.start_date);
 
     return (
-        <Box minH="100vh" bg="#FAFAFC" pb={24}>
+        <Box minH="100vh" bg="var(--waba-bg)" color="var(--waba-ink)" pb={24}>
             {/* 1. 상단 글로벌 네비게이션 헤더 */}
             <Box
                 position="sticky"
                 top={0}
                 zIndex={40}
-                bg="rgba(255, 255, 255, 0.85)"
+                bg="var(--waba-glass-btn)"
                 backdropFilter="blur(16px)"
                 borderBottom="1px solid"
-                borderColor="rgba(232, 232, 238, 0.8)"
+                borderColor="var(--waba-line)"
             >
                 <Container maxW="880px" px={{ base: 4, md: 6 }} py={3}>
                     <Flex align="center" justify="space-between">
@@ -276,19 +276,19 @@ export default function JourneyClient({ slug }: { slug: string }) {
                                 size="xs"
                                 variant="ghost"
                                 rounded="full"
-                                color="fg.subtle"
-                                _hover={{ bg: 'gray.100', color: 'charcoal' }}
+                                color="var(--waba-ink-3)"
+                                _hover={{ bg: 'var(--waba-surface)', color: 'var(--waba-ink)' }}
                                 onClick={() => router.push('/')}
                             >
                                 <ArrowLeft size={16} style={{ marginRight: '4px' }} />
-                                <span>WABA 홈</span>
+                                <span>WABALOG 홈</span>
                             </Button>
-                            <Separator orientation="vertical" h="16px" borderColor="#E8E8EE" />
+                            <Separator orientation="vertical" h="16px" borderColor="var(--waba-line)" />
                             <HStack gap={1.5}>
                                 <Box
                                     w="22px"
                                     h="22px"
-                                    bg="waba.purple"
+                                    bg="#6338A9"
                                     rounded="lg"
                                     color="white"
                                     fontWeight="900"
@@ -299,8 +299,8 @@ export default function JourneyClient({ slug }: { slug: string }) {
                                 >
                                     W
                                 </Box>
-                                <Text fontSize="14px" fontWeight="800" color="charcoal" letterSpacing="-0.02em">
-                                    WABA
+                                <Text fontSize="14px" fontWeight="800" color="var(--waba-ink)" letterSpacing="-0.02em">
+                                    WABALOG
                                 </Text>
                             </HStack>
                         </HStack>
@@ -310,11 +310,11 @@ export default function JourneyClient({ slug }: { slug: string }) {
                                 size="xs"
                                 variant="outline"
                                 rounded="full"
-                                borderColor="#E8E8EE"
-                                color="charcoal"
+                                borderColor="var(--waba-line)"
+                                color="var(--waba-ink)"
                                 fontWeight="bold"
                                 onClick={handleShare}
-                                _hover={{ bg: 'gray.50' }}
+                                _hover={{ bg: 'var(--waba-surface)' }}
                             >
                                 {copied ? <Check size={13} style={{ marginRight: '4px' }} /> : <Share2 size={13} style={{ marginRight: '4px' }} />}
                                 <span>{copied ? '복사됨' : '공유하기'}</span>
@@ -322,12 +322,12 @@ export default function JourneyClient({ slug }: { slug: string }) {
                             <Button
                                 asChild
                                 size="xs"
-                                bg="charcoal"
-                                color="white"
+                                bg="var(--waba-ink)"
+                                color="var(--waba-bg)"
                                 rounded="full"
                                 fontWeight="bold"
                                 px={3.5}
-                                _hover={{ bg: 'waba.purple' }}
+                                _hover={{ bg: '#6338A9', color: '#FFFFFF' }}
                             >
                                 <Link href="/member/join">수첩 시작하기</Link>
                             </Button>
@@ -340,11 +340,11 @@ export default function JourneyClient({ slug }: { slug: string }) {
             <Container maxW="880px" px={{ base: 4, md: 6 }} pt={{ base: 6, md: 10 }}>
                 {/* 2-1. 치료기 히어로 카드 */}
                 <Box
-                    bg="white"
+                    bg="var(--waba-card)"
                     borderRadius="28px"
                     p={{ base: 6, md: 8 }}
                     border="1px solid"
-                    borderColor="#E8E8EE"
+                    borderColor="var(--waba-line)"
                     boxShadow="0 15px 40px -10px rgba(26, 26, 30, 0.08)"
                     mb={8}
                 >
@@ -353,8 +353,8 @@ export default function JourneyClient({ slug }: { slug: string }) {
                         <HStack gap={2}>
                             {isOngoing ? (
                                 <Badge
-                                    bg="waba.purpleLight"
-                                    color="waba.purple"
+                                    bg="var(--waba-purple-soft)"
+                                    color="var(--waba-purple-text)"
                                     rounded="full"
                                     px={3}
                                     py={1}
@@ -364,13 +364,13 @@ export default function JourneyClient({ slug }: { slug: string }) {
                                     alignItems="center"
                                     gap={1.5}
                                 >
-                                    <Box w="6px" h="6px" rounded="full" bg="waba.purple" />
+                                    <Box w="6px" h="6px" rounded="full" bg="#6338A9" />
                                     <span>현재 치료 진행 중 · D+{dayCount}일 차</span>
                                 </Badge>
                             ) : (
                                 <Badge
-                                    bg="#E6F4EA"
-                                    color="#137333"
+                                    bg="rgba(16, 185, 129, 0.14)"
+                                    color="#10B981"
                                     rounded="full"
                                     px={3}
                                     py={1}
@@ -385,29 +385,29 @@ export default function JourneyClient({ slug }: { slug: string }) {
                                 </Badge>
                             )}
 
-                            <Badge bg="#F4F4F6" color="#6E6E78" rounded="full" px={2.5} py={1} fontSize="11px" fontWeight="700">
+                            <Badge bg="var(--waba-surface)" color="var(--waba-ink-3)" border="1px solid" borderColor="var(--waba-line)" rounded="full" px={2.5} py={1} fontSize="11px" fontWeight="700">
                                 공개 치료기
                             </Badge>
                         </HStack>
 
-                        <Text fontSize="12px" color="fg.subtle">
+                        <Text fontSize="12px" color="var(--waba-ink-3)">
                             시작일: {journey.start_date} {journey.end_date ? `~ ${journey.end_date}` : ''}
                         </Text>
                     </Flex>
 
                     {/* 치료기 제목 */}
-                    <Heading fontSize={{ base: '20px', md: '26px' }} fontWeight="900" color="charcoal" letterSpacing="-0.03em" lineHeight="1.3" mb={3}>
+                    <Heading fontSize={{ base: '20px', md: '26px' }} fontWeight="900" color="var(--waba-ink)" letterSpacing="-0.03em" lineHeight="1.3" mb={3}>
                         {journey.title}
                     </Heading>
 
                     {/* 치료기 설명 */}
                     {journey.description && (
-                        <Text fontSize="14px" color="#4A4A54" lineHeight="1.7" mb={6} whiteSpace="pre-line">
+                        <Text fontSize="14px" color="var(--waba-ink-2)" lineHeight="1.7" mb={6} whiteSpace="pre-line">
                             {journey.description}
                         </Text>
                     )}
 
-                    <Separator borderColor="#F0F0F4" my={5} />
+                    <Separator borderColor="var(--waba-line)" my={5} />
 
                     {/* 펫 & 보호자 프로필 요약 카드 */}
                     <Flex
@@ -415,14 +415,14 @@ export default function JourneyClient({ slug }: { slug: string }) {
                         justify="space-between"
                         flexWrap="wrap"
                         gap={4}
-                        bg="#F8F8FA"
+                        bg="var(--waba-surface)"
                         p={4}
                         rounded="2xl"
                         border="1px solid"
-                        borderColor="#E8E8EE"
+                        borderColor="var(--waba-line)"
                     >
                         <HStack gap={3.5}>
-                            <Avatar.Root size="lg" borderRadius="full" border="2px solid white" shadow="sm">
+                            <Avatar.Root size="lg" borderRadius="full" border="2px solid" borderColor="var(--waba-card)" shadow="sm">
                                 {journey.pet.current_avatar_url ? (
                                     <Avatar.Image src={journey.pet.current_avatar_url} alt={journey.pet.name} />
                                 ) : (
@@ -433,14 +433,14 @@ export default function JourneyClient({ slug }: { slug: string }) {
                             </Avatar.Root>
                             <Box>
                                 <HStack gap={2}>
-                                    <Text fontSize="16px" fontWeight="800" color="charcoal">
+                                    <Text fontSize="16px" fontWeight="800" color="var(--waba-ink)">
                                         {journey.pet.name}
                                     </Text>
-                                    <Badge bg="white" color="#6E6E78" rounded="full" px={2} py={0.5} fontSize="11px" fontWeight="700" border="1px solid" borderColor="#E8E8EE">
+                                    <Badge bg="var(--waba-card)" color="var(--waba-ink-2)" rounded="full" px={2} py={0.5} fontSize="11px" fontWeight="700" border="1px solid" borderColor="var(--waba-line)">
                                         {journey.pet.breed || journey.pet.species}
                                     </Badge>
                                 </HStack>
-                                <Text fontSize="12px" color="fg.subtle" mt={0.5}>
+                                <Text fontSize="12px" color="var(--waba-ink-3)" mt={0.5}>
                                     보호자: <strong>{journey.author.nickname}</strong> · 최근 체중: {journey.pet.latest_weight_kg ? `${journey.pet.latest_weight_kg}kg` : '-'}
                                 </Text>
                             </Box>
@@ -448,13 +448,13 @@ export default function JourneyClient({ slug }: { slug: string }) {
 
                         {/* 통계 요약 뱃지 */}
                         <HStack gap={3}>
-                            <Box textAlign="center" bg="white" px={3.5} py={2} rounded="xl" border="1px solid" borderColor="#E8E8EE">
-                                <Text fontSize="10px" fontWeight="bold" color="fg.subtle">누적 기록</Text>
-                                <Text fontSize="15px" fontWeight="900" color="charcoal">{journey.histories.length}건</Text>
+                            <Box textAlign="center" bg="var(--waba-card)" px={3.5} py={2} rounded="xl" border="1px solid" borderColor="var(--waba-line)">
+                                <Text fontSize="10px" fontWeight="bold" color="var(--waba-ink-3)">누적 기록</Text>
+                                <Text fontSize="15px" fontWeight="900" color="var(--waba-ink)">{journey.histories.length}건</Text>
                             </Box>
-                            <Box textAlign="center" bg="white" px={3.5} py={2} rounded="xl" border="1px solid" borderColor="#E8E8EE">
-                                <Text fontSize="10px" fontWeight="bold" color="fg.subtle">따뜻한 응원</Text>
-                                <Text fontSize="15px" fontWeight="900" color="waba.purple">{cheers}</Text>
+                            <Box textAlign="center" bg="var(--waba-card)" px={3.5} py={2} rounded="xl" border="1px solid" borderColor="var(--waba-line)">
+                                <Text fontSize="10px" fontWeight="bold" color="var(--waba-ink-3)">따뜻한 응원</Text>
+                                <Text fontSize="15px" fontWeight="900" color="var(--waba-purple-text)">{cheers}</Text>
                             </Box>
                         </HStack>
                     </Flex>
@@ -463,18 +463,18 @@ export default function JourneyClient({ slug }: { slug: string }) {
                 {/* 2-2. 타임라인 섹션 헤더 */}
                 <Flex align="center" justify="space-between" mb={5} px={2}>
                     <HStack gap={2}>
-                        <Layers size={18} color="#7B5CFA" />
-                        <Heading fontSize="18px" fontWeight="800" color="charcoal">
+                        <Layers size={18} color="#A984EE" />
+                        <Heading fontSize="18px" fontWeight="800" color="var(--waba-ink)">
                             치료 및 회복 타임라인
                         </Heading>
                     </HStack>
-                    <Text fontSize="12px" color="fg.subtle">
+                    <Text fontSize="12px" color="var(--waba-ink-3)">
                         최신순 정렬
                     </Text>
                 </Flex>
 
                 {/* 2-3. 타임라인 목록 */}
-                <Box position="relative" pl={{ base: 4, md: 6 }} ml={{ base: 2, md: 4 }} borderLeft="2px solid" borderColor="#E8E8EE" mb={12}>
+                <Box position="relative" pl={{ base: 4, md: 6 }} ml={{ base: 2, md: 4 }} borderLeft="2px solid" borderColor="var(--waba-line)" mb={12}>
                     <VStack gap={6} align="stretch">
                         {sortedHistories.map((item, idx) => {
                             const cat = CATEGORY_STYLE[item.category] || CATEGORY_STYLE.OTHER;
@@ -490,19 +490,19 @@ export default function JourneyClient({ slug }: { slug: string }) {
                                         w="14px"
                                         h="14px"
                                         rounded="full"
-                                        bg={idx === 0 ? 'waba.purple' : 'white'}
+                                        bg={idx === 0 ? '#6338A9' : 'var(--waba-card)'}
                                         border="3px solid"
-                                        borderColor={idx === 0 ? 'waba.purpleLight' : '#C4C4CC'}
-                                        boxShadow="0 0 0 2px white"
+                                        borderColor={idx === 0 ? 'var(--waba-purple-soft)' : 'var(--waba-line)'}
+                                        boxShadow="0 0 0 2px var(--waba-bg)"
                                     />
 
                                     {/* 기록 카드 */}
                                     <Box
-                                        bg="white"
+                                        bg="var(--waba-card)"
                                         borderRadius="24px"
                                         p={{ base: 5, md: 6 }}
                                         border="1px solid"
-                                        borderColor="#E8E8EE"
+                                        borderColor="var(--waba-line)"
                                         boxShadow="0 4px 20px -2px rgba(26, 26, 30, 0.04)"
                                         transition="all 0.2s"
                                         _hover={{ shadow: '0 8px 25px -4px rgba(26, 26, 30, 0.08)' }}
@@ -510,7 +510,7 @@ export default function JourneyClient({ slug }: { slug: string }) {
                                         {/* 카드 헤더: 일자, 카테고리, 체중 */}
                                         <Flex align="center" justify="space-between" flexWrap="wrap" gap={2} mb={2.5}>
                                             <HStack gap={2}>
-                                                <Text fontSize="14px" fontWeight="800" color="charcoal">
+                                                <Text fontSize="14px" fontWeight="800" color="var(--waba-ink)">
                                                     {item.date}
                                                 </Text>
                                                 <Badge
@@ -531,35 +531,35 @@ export default function JourneyClient({ slug }: { slug: string }) {
                                             </HStack>
 
                                             {item.weight_kg !== null && item.weight_kg !== undefined && (
-                                                <Badge bg="#F4F4F6" color="#6E6E78" rounded="full" px={2} py={0.5} fontSize="11px" fontWeight="700">
+                                                <Badge bg="var(--waba-surface)" color="var(--waba-ink-2)" border="1px solid" borderColor="var(--waba-line)" rounded="full" px={2} py={0.5} fontSize="11px" fontWeight="700">
                                                     체중 {item.weight_kg}kg
                                                 </Badge>
                                             )}
                                         </Flex>
 
                                         {/* 기록 타이틀 */}
-                                        <Text fontSize="15px" fontWeight="800" color="charcoal" mb={1.5} lineHeight="1.4">
+                                        <Text fontSize="15px" fontWeight="800" color="var(--waba-ink)" mb={1.5} lineHeight="1.4">
                                             {item.title}
                                         </Text>
 
                                         {/* 기록 상세 설명 */}
                                         {item.description && (
-                                            <Text fontSize="13px" color="#5A5A66" lineHeight="1.6" mb={3} whiteSpace="pre-line">
+                                            <Text fontSize="13px" color="var(--waba-ink-2)" lineHeight="1.6" mb={3} whiteSpace="pre-line">
                                                 {item.description}
                                             </Text>
                                         )}
 
                                         {/* 병원명 태그 */}
                                         {item.hospital_name && (
-                                            <Text fontSize="11px" color="fg.subtle" fontWeight="medium" mb={3}>
+                                            <Text fontSize="11px" color="var(--waba-ink-3)" fontWeight="medium" mb={3}>
                                                 🏥 {item.hospital_name}
                                             </Text>
                                         )}
 
                                         {/* 연결된 커뮤니티 룩북 포스트 카드 (인라인) */}
                                         {item.posts && item.posts.length > 0 && (
-                                            <Box mt={3} pt={3} borderTop="1px solid" borderColor="#F4F4F6">
-                                                <Text fontSize="11px" fontWeight="bold" color="fg.subtle" mb={2}>
+                                            <Box mt={3} pt={3} borderTop="1px solid" borderColor="var(--waba-line)">
+                                                <Text fontSize="11px" fontWeight="bold" color="var(--waba-ink-3)" mb={2}>
                                                     📎 연결된 집사의 커뮤니티 글
                                                 </Text>
                                                 <VStack gap={2} align="stretch">
@@ -568,42 +568,42 @@ export default function JourneyClient({ slug }: { slug: string }) {
                                                             <Flex
                                                                 p={2.5}
                                                                 rounded="xl"
-                                                                bg="#F9F9FB"
+                                                                bg="var(--waba-surface)"
                                                                 border="1px solid"
-                                                                borderColor="#E8E8EE"
+                                                                borderColor="var(--waba-line)"
                                                                 align="center"
                                                                 justify="space-between"
                                                                 gap={3}
                                                                 transition="all 0.2s"
-                                                                _hover={{ bg: 'waba.purpleLight', borderColor: 'waba.purple' }}
+                                                                _hover={{ bg: 'var(--waba-purple-soft)', borderColor: 'var(--waba-purple-border)' }}
                                                             >
                                                                 <HStack gap={3} flex={1} minW={0}>
                                                                     {post.thumbnail_url ? (
-                                                                        <Box w="40px" h="40px" rounded="lg" overflow="hidden" flexShrink={0} bg="gray.100">
+                                                                        <Box w="40px" h="40px" rounded="lg" overflow="hidden" flexShrink={0} bg="var(--waba-card)">
                                                                             <img src={post.thumbnail_url} alt="" className="w-full h-full object-cover" />
                                                                         </Box>
                                                                     ) : (
-                                                                        <Box w="40px" h="40px" rounded="lg" bg="gray.100" display="flex" alignItems="center" justifyContent="center" flexShrink={0} color="gray.400">
+                                                                        <Box w="40px" h="40px" rounded="lg" bg="var(--waba-card)" display="flex" alignItems="center" justifyContent="center" flexShrink={0} color="var(--waba-ink-3)">
                                                                             <Layers size={18} />
                                                                         </Box>
                                                                     )}
                                                                     <Box flex={1} minW={0}>
-                                                                        <Text fontSize="12px" fontWeight="bold" color="charcoal" truncate>
+                                                                        <Text fontSize="12px" fontWeight="bold" color="var(--waba-ink)" truncate>
                                                                             {post.title}
                                                                         </Text>
                                                                         <HStack gap={1.5} mt={0.5}>
                                                                             {post.board_name && (
-                                                                                <Badge size="xs" fontSize="9px" px={1.5} py={0} bg="white" color="fg.subtle" border="1px solid" borderColor="#E8E8EE">
+                                                                                <Badge size="xs" fontSize="9px" px={1.5} py={0} bg="var(--waba-card)" color="var(--waba-ink-3)" border="1px solid" borderColor="var(--waba-line)">
                                                                                     {post.board_name}
                                                                                 </Badge>
                                                                             )}
-                                                                            <Text fontSize="10px" color="fg.subtle">
+                                                                            <Text fontSize="10px" color="var(--waba-ink-3)">
                                                                                 커뮤니티 글 바로가기
                                                                             </Text>
                                                                         </HStack>
                                                                     </Box>
                                                                 </HStack>
-                                                                <ExternalLink size={14} color="#9E9EA8" />
+                                                                <ExternalLink size={14} color="var(--waba-ink-3)" />
                                                             </Flex>
                                                         </Link>
                                                     ))}
@@ -619,11 +619,11 @@ export default function JourneyClient({ slug }: { slug: string }) {
 
                 {/* 2-4. 응원하기 인터랙션 & 응원 배너 */}
                 <Box
-                    bg="white"
+                    bg="var(--waba-card)"
                     borderRadius="28px"
                     p={{ base: 6, md: 8 }}
                     border="1px solid"
-                    borderColor="#E8E8EE"
+                    borderColor="var(--waba-line)"
                     textAlign="center"
                     boxShadow="0 15px 40px -10px rgba(26, 26, 30, 0.08)"
                     mb={8}
@@ -633,29 +633,29 @@ export default function JourneyClient({ slug }: { slug: string }) {
                             w="56px"
                             h="56px"
                             rounded="full"
-                            bg={hasCheered ? 'waba.purple' : 'waba.purpleLight'}
-                            color={hasCheered ? 'white' : 'waba.purple'}
+                            bg={hasCheered ? '#6338A9' : 'var(--waba-purple-soft)'}
+                            color={hasCheered ? '#FFFFFF' : 'var(--waba-purple-text)'}
                             display="flex"
                             alignItems="center"
                             justifyContent="center"
                             shadow="md"
                             transition="all 0.3s"
                         >
-                            <Heart size={28} fill={hasCheered ? 'white' : '#7B5CFA'} />
+                            <Heart size={28} fill={hasCheered ? 'white' : '#A984EE'} />
                         </Box>
 
                         <Box>
-                            <Heading fontSize="18px" fontWeight="900" color="charcoal" mb={1}>
+                            <Heading fontSize="18px" fontWeight="900" color="var(--waba-ink)" mb={1}>
                                 {journey.pet.name}의 건강한 회복을 응원해 주세요!
                             </Heading>
-                            <Text fontSize="13px" color="fg.subtle" lineHeight="relaxed">
+                            <Text fontSize="13px" color="var(--waba-ink-3)" lineHeight="relaxed">
                                 같은 증상과 치료를 겪는 수많은 반려동물과 집사님들에게 소중한 나눔과 용기가 됩니다.
                             </Text>
                         </Box>
 
                         <Button
                             size="lg"
-                            bg={hasCheered ? '#4CAF50' : 'waba.purple'}
+                            bg={hasCheered ? '#4CAF50' : '#6338A9'}
                             color="white"
                             rounded="full"
                             px={8}
@@ -663,7 +663,7 @@ export default function JourneyClient({ slug }: { slug: string }) {
                             fontSize="15px"
                             shadow="lg"
                             onClick={handleCheer}
-                            _hover={{ bg: hasCheered ? '#43A047' : '#6845E8' }}
+                            _hover={{ bg: hasCheered ? '#43A047' : '#522B8F' }}
                             display="flex"
                             alignItems="center"
                             gap={2}
@@ -677,7 +677,7 @@ export default function JourneyClient({ slug }: { slug: string }) {
                     </VStack>
                 </Box>
 
-                {/* 2-5. WABA 서비스 안내 CTA 배너 */}
+                {/* 2-5. WABALOG 서비스 안내 CTA 배너 */}
                 <Box
                     bg="#1A1A1E"
                     color="white"
@@ -696,7 +696,7 @@ export default function JourneyClient({ slug }: { slug: string }) {
                             <HStack gap={2} mb={1}>
                                 <Sparkles size={16} color="#A78BFA" />
                                 <Text fontSize="12px" fontWeight="bold" color="#A78BFA">
-                                    WABA 펫 건강 수첩
+                                    WABALOG 펫 건강 수첩
                                 </Text>
                             </HStack>
                             <Heading fontSize={{ base: '18px', md: '20px' }} fontWeight="900" mb={1}>
@@ -709,13 +709,13 @@ export default function JourneyClient({ slug }: { slug: string }) {
 
                         <Button
                             asChild
-                            bg="waba.purple"
+                            bg="#6338A9"
                             color="white"
                             rounded="full"
                             px={6}
                             size="md"
                             fontWeight="bold"
-                            _hover={{ bg: '#6845E8' }}
+                            _hover={{ bg: '#522B8F' }}
                             flexShrink={0}
                         >
                             <Link href="/member/join">지금 시작하기</Link>

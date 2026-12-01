@@ -1,4 +1,5 @@
 import db from '../../config/db.js';
+import { deleteCardImageFileAndPruneEmptyDir } from '../../utils/imageUtils.js';
 
 export const formatCardRow = (row) => {
     if (!row) return null;
@@ -12,6 +13,7 @@ export const formatCardRow = (row) => {
         user_id: row.user_id,
         pet_id: row.pet_id,
         post_id: row.post_id,
+        post_available: Boolean(row.post_status && row.post_status !== 'DELETED' && row.post_status !== 'DRAFT'),
         image_url: row.image_url,
         title: row.title,
         location_label: row.location_label || '',
@@ -43,9 +45,11 @@ const CARD_SELECT_SQL = `
         pc.location_label, pc.story_summary, pc.mood_tag,
         DATE_FORMAT(pc.event_date, '%Y-%m-%d') AS event_date,
         pc.grade, pc.art_score, pc.created_at, pc.updated_at,
+        p.status AS post_status,
         pt.name AS pet_name, pt.species AS pet_species, pt.breed AS pet_breed, pt.current_avatar_url AS pet_avatar_url,
         u.nickname AS owner_nickname, u.profile_image_url AS owner_profile_image_url
     FROM pet_cards pc
+    LEFT JOIN posts p ON pc.post_id = p.id
     LEFT JOIN pets pt ON pc.pet_id = pt.id
     LEFT JOIN users u ON pc.user_id = u.id
 `;
@@ -122,11 +126,11 @@ export const getMyPetCards = async (userId, { petId = '', grade = 'ALL' } = {}) 
             COUNT(*) AS total,
             SUM(CASE WHEN grade = 'SPECIAL' THEN 1 ELSE 0 END) AS specialCount
          FROM pet_cards
-         WHERE user_id = ?`,
+         WHERE user_id = ? AND deleted_at IS NULL`,
         [userId]
     );
 
-    const whereClauses = ['pc.user_id = ?'];
+    const whereClauses = ['pc.user_id = ?', 'pc.deleted_at IS NULL'];
     const params = [userId];
 
     const trimmedPetId = String(petId || '').trim();
@@ -158,7 +162,7 @@ export const getMyPetCards = async (userId, { petId = '', grade = 'ALL' } = {}) 
 export const getPetCardById = async (cardId) => {
     const [rows] = await db.query(
         `${CARD_SELECT_SQL}
-         WHERE pc.id = ?
+         WHERE pc.id = ? AND pc.deleted_at IS NULL
          LIMIT 1`,
         [cardId]
     );
@@ -172,7 +176,7 @@ export const getPetCardsByIds = async (cardIds = []) => {
     const placeholders = uniqueIds.map(() => '?').join(', ');
     const [rows] = await db.query(
         `${CARD_SELECT_SQL}
-         WHERE pc.id IN (${placeholders})`,
+         WHERE pc.id IN (${placeholders}) AND pc.deleted_at IS NULL`,
         uniqueIds
     );
     return rows.map(formatCardRow);
@@ -202,7 +206,7 @@ export const updatePetCardPet = async (cardId, userId, newPetId) => {
     }
 
     await db.query(
-        `UPDATE pet_cards SET pet_id = ?, updated_at = NOW() WHERE id = ? AND user_id = ?`,
+        `UPDATE pet_cards SET pet_id = ?, updated_at = NOW() WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
         [newPetId, cardId, userId]
     );
 
@@ -222,8 +226,76 @@ export const deletePetCard = async (cardId, userId) => {
         throw err;
     }
 
-    await db.query(`DELETE FROM pet_cards WHERE id = ? AND user_id = ?`, [cardId, userId]);
-    return { deletedId: Number(cardId) };
+    await db.query(
+        `UPDATE pet_cards
+         SET deleted_at = NOW(),
+             purge_scheduled_at = DATE_ADD(NOW(), INTERVAL 30 DAY),
+             updated_at = NOW()
+         WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+        [cardId, userId]
+    );
+    return { deletedId: Number(cardId), purgeScheduledDays: 30 };
+};
+
+export const getCardImageUrlsByPostId = async (postId) => {
+    if (!postId) return [];
+    const [rows] = await db.query(
+        `SELECT image_url FROM pet_cards WHERE post_id = ?`,
+        [postId]
+    );
+    return rows.map((r) => r.image_url).filter(Boolean);
+};
+
+export const cleanupExpiredDeletedPetCards = async () => {
+    const [expiredCards] = await db.query(
+        `SELECT id, post_id, image_url
+         FROM pet_cards
+         WHERE deleted_at IS NOT NULL
+           AND purge_scheduled_at IS NOT NULL
+           AND purge_scheduled_at <= NOW()`
+    );
+
+    let purgedCards = 0;
+    let deletedImageFiles = 0;
+
+    for (const card of expiredCards) {
+        await db.query(`DELETE FROM pet_cards WHERE id = ?`, [card.id]);
+        purgedCards += 1;
+
+        if (!card.image_url) continue;
+
+        const [stillReferenced] = await db.query(
+            `SELECT id FROM pet_cards WHERE image_url = ? LIMIT 1`,
+            [card.image_url]
+        );
+        if (stillReferenced.length > 0) continue;
+
+        const [postRows] = await db.query(
+            `SELECT id, status FROM posts WHERE id = ? LIMIT 1`,
+            [card.post_id]
+        );
+
+        let shouldDeleteImageFile = false;
+        if (postRows.length === 0) {
+            // 원본 게시글이 이미 30일 경과 영구 삭제된 상태
+            shouldDeleteImageFile = true;
+        } else if (postRows[0].status === 'PUBLISHED') {
+            const [imgRef] = await db.query(
+                `SELECT 1 FROM post_images WHERE post_id = ? AND image_url = ? LIMIT 1`,
+                [card.post_id, card.image_url]
+            );
+            if (imgRef.length === 0) {
+                shouldDeleteImageFile = true;
+            }
+        }
+
+        if (shouldDeleteImageFile) {
+            const removed = await deleteCardImageFileAndPruneEmptyDir(card.image_url);
+            if (removed) deletedImageFiles += 1;
+        }
+    }
+
+    return { purgedCards, deletedImageFiles };
 };
 
 export const deletePetCardsByPostId = async (postId) => {

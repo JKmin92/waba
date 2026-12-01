@@ -1,10 +1,41 @@
 import * as userModel from '../models/userModel.js';
+import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { generateUserId, generateIdentityId, generatePetId } from '../../utils/simpleUtils.js';
 import { processAndSaveProfileImage, deleteProfileImageFile, processAndSavePetAvatar } from '../../utils/imageUtils.js';
 import { extractPetHealthEvent } from './geminiService.js';
 import { validatePasswordPolicy } from '../../utils/passwordUtils.js';
+import { sendSignupOtpEmail } from '../../utils/emailUtils.js';
+import { buildKakaoAuthorizeUrl, exchangeKakaoCodeForProfile, getKakaoConfig } from '../../utils/kakaoOAuth.js';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const OTP_TTL_SECONDS = 300;
+const OTP_COOLDOWN_SECONDS = 60;
+const OTP_HOURLY_LIMIT = 10;
+const OTP_MAX_ATTEMPTS = 5;
+const OTP_VERIFY_TOKEN_TTL_MINUTES = 15;
+
+const getOtpSecret = () => process.env.ACCESS_TOKEN_SECRET || 'wabalog_otp_secret';
+
+const hashOtpCode = (email, code) =>
+    crypto.createHmac('sha256', getOtpSecret()).update(`otp:${email}:${code}`).digest('hex');
+
+const hashVerificationToken = (token) =>
+    crypto.createHmac('sha256', getOtpSecret()).update(`verify:${token}`).digest('hex');
+
+const safeHexEqual = (a, b) => {
+    if (typeof a !== 'string' || typeof b !== 'string' || a.length === 0 || a.length !== b.length) {
+        return false;
+    }
+    try {
+        const bufA = Buffer.from(a, 'hex');
+        const bufB = Buffer.from(b, 'hex');
+        return bufA.length > 0 && bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+    } catch {
+        return false;
+    }
+};
 
 export const changeUserPassword = async (userId, { currentPassword, newPassword } = {}) => {
     const profile = await userModel.getUserProfile(userId);
@@ -129,12 +160,196 @@ export const checkNickname = async (nickname) => {
 };
 
 export const checkEmail = async (email) => {
-    return await userModel.checkEmail(email);
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    return await userModel.checkEmail(normalizedEmail);
+};
+
+export const sendSignupEmailOtp = async (email) => {
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    if (!EMAIL_REGEX.test(normalizedEmail)) {
+        const error = new Error('올바른 이메일 주소를 입력해주세요.');
+        error.status = 400;
+        error.code = 'INVALID_EMAIL';
+        throw error;
+    }
+
+    // 1. 일반(LOCAL) 계정 중복 및 탈퇴 유예 기간 확인 (소셜 계정은 독립 취급)
+    let existingLocalUser = await userModel.findLocalUserByEmail(normalizedEmail);
+    if (existingLocalUser && existingLocalUser.status === 'WITHDRAWN') {
+        const withdrawnAtMs = existingLocalUser.withdrawn_at ? new Date(existingLocalUser.withdrawn_at).getTime() : 0;
+        const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+        if (!existingLocalUser.withdrawn_purged_at && withdrawnAtMs && (Date.now() - withdrawnAtMs) < thirtyDaysMs) {
+            const error = new Error('탈퇴 후 30일 이내에는 동일 이메일로 재가입할 수 없습니다.');
+            error.status = 409;
+            error.code = 'WITHDRAWN_REJOIN_BLOCKED';
+            throw error;
+        }
+        if (!existingLocalUser.withdrawn_purged_at) {
+            await userModel.purgeSingleWithdrawnUser(existingLocalUser.id);
+        }
+        existingLocalUser = null;
+    }
+    if (existingLocalUser) {
+        const error = new Error('이미 가입된 이메일 주소입니다.');
+        error.status = 409;
+        error.code = 'ALREADY_EXIST_EMAIL';
+        throw error;
+    }
+
+    // 2. 재발송 쿨다운 및 시간당 발송 횟수 제한
+    const latest = await userModel.getLatestEmailOtp(normalizedEmail, 'SIGNUP');
+    if (latest && Number(latest.elapsed_seconds) < OTP_COOLDOWN_SECONDS) {
+        const retryAfter = Math.max(1, OTP_COOLDOWN_SECONDS - Number(latest.elapsed_seconds));
+        const error = new Error(`인증번호는 ${retryAfter}초 후에 다시 요청할 수 있습니다.`);
+        error.status = 429;
+        error.code = 'OTP_COOLDOWN';
+        error.retryAfter = retryAfter;
+        throw error;
+    }
+
+    const hourlyCount = await userModel.countRecentEmailOtps(normalizedEmail, 'SIGNUP', 60);
+    if (hourlyCount >= OTP_HOURLY_LIMIT) {
+        const error = new Error('인증번호 요청 횟수가 너무 많습니다. 잠시 후 다시 시도해주세요.');
+        error.status = 429;
+        error.code = 'OTP_RATE_LIMITED';
+        throw error;
+    }
+
+    userModel.cleanupOldEmailOtps().catch(() => {});
+
+    // 3. 6자리 랜덤 숫자 생성 및 해시 저장
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    const codeHash = hashOtpCode(normalizedEmail, code);
+    const otpId = await userModel.createEmailOtp({
+        email: normalizedEmail,
+        purpose: 'SIGNUP',
+        codeHash,
+        ttlSeconds: OTP_TTL_SECONDS,
+    });
+
+    // 4. 이메일 발송 (실패 시 쿨다운 페널티가 남지 않도록 레코드 롤백)
+    try {
+        await sendSignupOtpEmail({
+            to: normalizedEmail,
+            code,
+            expiresMinutes: Math.floor(OTP_TTL_SECONDS / 60),
+        });
+    } catch (mailError) {
+        await userModel.deleteEmailOtpById(otpId).catch(() => {});
+        console.error('[Email OTP] 메일 발송 실패:', mailError?.message || mailError);
+        const error = new Error('인증 메일 발송에 실패했습니다. 잠시 후 다시 시도해주세요.');
+        error.status = 500;
+        error.code = 'EMAIL_SEND_FAILED';
+        throw error;
+    }
+
+    return {
+        success: true,
+        message: '인증번호가 이메일로 발송되었습니다.',
+        expiresIn: OTP_TTL_SECONDS,
+        cooldownSeconds: OTP_COOLDOWN_SECONDS,
+    };
+};
+
+export const verifySignupEmailOtp = async (email, code) => {
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    if (!EMAIL_REGEX.test(normalizedEmail)) {
+        const error = new Error('올바른 이메일 주소를 입력해주세요.');
+        error.status = 400;
+        error.code = 'INVALID_EMAIL';
+        throw error;
+    }
+
+    const cleanCode = String(code || '').trim();
+    if (!/^\d{6}$/.test(cleanCode)) {
+        const error = new Error('6자리 숫자 인증번호를 입력해주세요.');
+        error.status = 400;
+        error.code = 'INVALID_OTP_FORMAT';
+        throw error;
+    }
+
+    const latest = await userModel.getLatestEmailOtp(normalizedEmail, 'SIGNUP');
+    if (!latest || latest.used_at) {
+        const error = new Error('인증번호를 먼저 요청해주세요.');
+        error.status = 400;
+        error.code = 'OTP_NOT_FOUND';
+        throw error;
+    }
+
+    if (latest.verified_at) {
+        const error = new Error('이미 인증이 완료된 번호입니다.');
+        error.status = 400;
+        error.code = 'OTP_ALREADY_VERIFIED';
+        throw error;
+    }
+
+    if (latest.is_expired) {
+        const error = new Error('인증번호가 만료되었습니다. 재발송 후 다시 입력해주세요.');
+        error.status = 400;
+        error.code = 'OTP_EXPIRED';
+        throw error;
+    }
+
+    if (Number(latest.attempts) >= OTP_MAX_ATTEMPTS) {
+        const error = new Error('인증 시도 횟수를 초과했습니다. 인증번호를 다시 요청해주세요.');
+        error.status = 400;
+        error.code = 'OTP_MAX_ATTEMPTS';
+        throw error;
+    }
+
+    const expectedHash = hashOtpCode(normalizedEmail, cleanCode);
+    if (!safeHexEqual(expectedHash, latest.code_hash)) {
+        await userModel.incrementEmailOtpAttempts(latest.id);
+        const remainingAttempts = Math.max(0, OTP_MAX_ATTEMPTS - (Number(latest.attempts) + 1));
+        const message =
+            remainingAttempts > 0
+                ? `인증번호가 일치하지 않습니다. (남은 시도 ${remainingAttempts}회)`
+                : '인증 시도 횟수를 초과했습니다. 인증번호를 다시 요청해주세요.';
+        const error = new Error(message);
+        error.status = 400;
+        error.code = 'OTP_MISMATCH';
+        error.remainingAttempts = remainingAttempts;
+        throw error;
+    }
+
+    const verificationToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = hashVerificationToken(verificationToken);
+    await userModel.markEmailOtpVerified(latest.id, tokenHash, OTP_VERIFY_TOKEN_TTL_MINUTES);
+
+    return {
+        success: true,
+        verified: true,
+        verificationToken,
+        expiresIn: OTP_VERIFY_TOKEN_TTL_MINUTES * 60,
+        message: '이메일 인증이 완료되었습니다.',
+    };
 };
 
 export const joinUser = async (userData, clientIp = null) => {
-    const { email, password, nickname, agreeMarketing } = userData;
+    const { email, password, nickname, agreeMarketing, emailVerificationToken } = userData;
     const normalizedEmail = String(email || '').toLowerCase().trim();
+
+    if (!EMAIL_REGEX.test(normalizedEmail)) {
+        const error = new Error('올바른 이메일 주소를 입력해주세요.');
+        error.status = 400;
+        error.code = 'INVALID_EMAIL';
+        throw error;
+    }
+
+    const cleanToken = String(emailVerificationToken || '').trim();
+    const verifiedOtp = cleanToken
+        ? await userModel.findValidVerifiedEmailOtp(
+              normalizedEmail,
+              hashVerificationToken(cleanToken),
+              'SIGNUP'
+          )
+        : null;
+    if (!verifiedOtp) {
+        const error = new Error('이메일 인증을 완료한 후 가입을 진행해주세요.');
+        error.status = 400;
+        error.code = 'EMAIL_VERIFICATION_REQUIRED';
+        throw error;
+    }
 
     const pwValidation = validatePasswordPolicy(password, normalizedEmail);
     if (!pwValidation.valid) {
@@ -144,35 +359,26 @@ export const joinUser = async (userData, clientIp = null) => {
         throw error;
     }
 
-    // 1. 이메일 중복 및 연동 여부 정밀 검사
-    let existingUser = await userModel.findUserByEmail(normalizedEmail);
-    if (existingUser && existingUser.status === 'WITHDRAWN') {
-        const withdrawnAtMs = existingUser.withdrawn_at ? new Date(existingUser.withdrawn_at).getTime() : 0;
+    // 1. 일반(LOCAL) 이메일 중복 및 탈퇴 유예 검사 (소셜 계정은 독립 취급)
+    let existingLocalUser = await userModel.findLocalUserByEmail(normalizedEmail);
+    if (existingLocalUser && existingLocalUser.status === 'WITHDRAWN') {
+        const withdrawnAtMs = existingLocalUser.withdrawn_at ? new Date(existingLocalUser.withdrawn_at).getTime() : 0;
         const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
-        if (!existingUser.withdrawn_purged_at && withdrawnAtMs && (Date.now() - withdrawnAtMs) < thirtyDaysMs) {
+        if (!existingLocalUser.withdrawn_purged_at && withdrawnAtMs && (Date.now() - withdrawnAtMs) < thirtyDaysMs) {
             const error = new Error('탈퇴 후 30일 이내에는 동일 이메일로 재가입할 수 없습니다.');
             error.status = 409;
             error.code = 'WITHDRAWN_REJOIN_BLOCKED';
             throw error;
         }
-        if (!existingUser.withdrawn_purged_at) {
-            await userModel.purgeSingleWithdrawnUser(existingUser.id);
+        if (!existingLocalUser.withdrawn_purged_at) {
+            await userModel.purgeSingleWithdrawnUser(existingLocalUser.id);
         }
-        existingUser = null;
+        existingLocalUser = null;
     }
-    if (existingUser) {
-        const identities = await userModel.getUserIdentitiesByUserId(existingUser.id);
-        const hasLocal = identities.some(i => i.provider === 'LOCAL');
-        if (hasLocal) {
-            const error = new Error('ALREADY_EXIST_EMAIL');
-            error.status = 409;
-            throw error;
-        } else {
-            // 소셜 계정으로만 등록되어 있는 경우
-            const error = new Error('EMAIL_REGISTERED_WITH_SOCIAL');
-            error.status = 409;
-            throw error;
-        }
+    if (existingLocalUser) {
+        const error = new Error('ALREADY_EXIST_EMAIL');
+        error.status = 409;
+        throw error;
     }
 
     // 2. 닉네임 중복 체크
@@ -226,6 +432,8 @@ export const joinUser = async (userData, clientIp = null) => {
         provider_email: normalizedEmail
     });
 
+    await userModel.markEmailOtpUsed(verifiedOtp.id);
+
     return {
         user: { id: userId, email: normalizedEmail, nickname, role: 'USER', mentor_badge: 'NONE', reward_points: 0 },
         accessToken,
@@ -233,9 +441,12 @@ export const joinUser = async (userData, clientIp = null) => {
     };
 };
 
+const LINKABLE_SOCIAL_PROVIDERS = ['KAKAO', 'NAVER', 'GOOGLE', 'APPLE'];
+
 /**
- * 소셜 로그인 / 이메일 기반 단일 계정 통합(Account Linking) 코어 로직
- * (구글, 애플, 카카오, 네이버 등 소셜 제공자 공통 처리)
+ * 소셜 로그인 처리 (시나리오 3 & 4)
+ * - (provider, provider_uid)가 연결되어 있으면 해당 가입 계정으로 로그인
+ * - 연결되어 있지 않으면 이메일 중복 여부와 무관하게 별도 신규 회원가입
  */
 export const handleSocialLoginOrLink = async ({
     provider,
@@ -252,39 +463,49 @@ export const handleSocialLoginOrLink = async ({
     }
 
     const normalizedProvider = String(provider).toUpperCase().trim();
+    if (!LINKABLE_SOCIAL_PROVIDERS.includes(normalizedProvider)) {
+        const error = new Error('INVALID_SOCIAL_PROVIDER');
+        error.status = 400;
+        throw error;
+    }
     const normalizedEmail = String(email).toLowerCase().trim();
     const trimmedProviderUid = String(providerUid).trim();
 
-    // 1. 이메일 기준 기존 users 조회
-    const existingUser = await userModel.findUserByEmail(normalizedEmail);
+    // 1. (provider, provider_uid) 1순위 조회
+    let existingIdentityUser = await userModel.findUserByIdentityProviderUid(normalizedProvider, trimmedProviderUid);
+
+    if (existingIdentityUser && existingIdentityUser.status === 'WITHDRAWN') {
+        const withdrawnAtMs = existingIdentityUser.withdrawn_at ? new Date(existingIdentityUser.withdrawn_at).getTime() : 0;
+        const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+        if (!existingIdentityUser.withdrawn_purged_at && withdrawnAtMs && (Date.now() - withdrawnAtMs) < thirtyDaysMs) {
+            const error = new Error('탈퇴 후 30일 이내에는 동일 계정으로 재가입할 수 없습니다.');
+            error.status = 403;
+            error.code = 'WITHDRAWN_REJOIN_BLOCKED';
+            throw error;
+        }
+        if (!existingIdentityUser.withdrawn_purged_at) {
+            await userModel.purgeSingleWithdrawnUser(existingIdentityUser.id);
+        }
+        existingIdentityUser = null;
+    }
 
     let targetUser = null;
     let isNewUser = false;
 
-    if (existingUser) {
-        // 케이스 A: 기존 유저 존재 -> 자동 계정 연동(Account Linking)
-        targetUser = existingUser;
-        const existingIdentity = await userModel.findUserIdentity(existingUser.id, normalizedProvider);
-
-        if (!existingIdentity) {
-            // 해당 provider의 연동 정보가 없으면 신규 identity 추가
-            const identityId = generateIdentityId();
-            await userModel.insertUserIdentity({
-                id: identityId,
-                user_id: existingUser.id,
-                provider: normalizedProvider,
-                provider_uid: trimmedProviderUid,
-                password_hash: null,
-                provider_email: normalizedEmail
-            });
+    if (existingIdentityUser) {
+        // 시나리오 3: 연결된 소셜 계정 -> 해당 부모 계정으로 로그인
+        if (existingIdentityUser.status === 'SUSPENDED' || existingIdentityUser.status === 'BANNED') {
+            const error = new Error('ACCOUNT_SUSPENDED');
+            error.status = 403;
+            throw error;
         }
+        targetUser = existingIdentityUser;
     } else {
-        // 케이스 B: 신규 유저 생성
+        // 시나리오 4: 연결되지 않은 소셜 계정 -> 이메일 일치 여부와 무관하게 신규 회원가입
         isNewUser = true;
         const userId = generateUserId(normalizedEmail);
         const identityId = generateIdentityId();
 
-        // 닉네임 중복 처리: 닉네임이 없거나 이미 사용 중이면 유니크한 닉네임 자동 생성
         let finalNickname = nickname ? String(nickname).trim() : '';
         if (!finalNickname) {
             finalNickname = `집사_${Math.floor(1000 + Math.random() * 9000)}`;
@@ -318,7 +539,7 @@ export const handleSocialLoginOrLink = async ({
             provider_email: normalizedEmail
         });
 
-        targetUser = await userModel.findUserByEmail(normalizedEmail);
+        targetUser = await userModel.findUserById(userId);
     }
 
     // 2. JWT 토큰 발급
@@ -347,6 +568,416 @@ export const handleSocialLoginOrLink = async ({
         accessToken,
         refreshToken,
         isNewUser
+    };
+};
+
+/**
+ * 로그인 상태의 기존 계정에 소셜 계정 수동 연결 (OAuth 콜백 검증 후 호출용)
+ * - 시나리오 1: 일반/소셜 회원 이메일과 다른 이메일의 소셜 계정도 연결 가능
+ * - 시나리오 2: LOCAL 일반 회원 계정은 소셜 계정에 추가 연결 불가
+ * - 시나리오 5: 이미 타 계정에 연결/가입된 소셜 계정은 연결 불가
+ */
+export const linkSocialIdentity = async (userId, { provider, providerUid, providerEmail = null } = {}) => {
+    const normalizedProvider = String(provider || '').toUpperCase().trim();
+    if (normalizedProvider === 'LOCAL') {
+        const error = new Error('소셜 가입 계정에 일반 이메일 계정을 연결할 수 없습니다.');
+        error.status = 400;
+        error.code = 'CANNOT_LINK_LOCAL_ACCOUNT';
+        throw error;
+    }
+    if (!LINKABLE_SOCIAL_PROVIDERS.includes(normalizedProvider) || !providerUid) {
+        const error = new Error('올바르지 않은 소셜 인증 정보입니다.');
+        error.status = 400;
+        error.code = 'INVALID_SOCIAL_PARAMS';
+        throw error;
+    }
+
+    const trimmedProviderUid = String(providerUid).trim();
+    const normalizedProviderEmail = providerEmail ? String(providerEmail).toLowerCase().trim() : null;
+
+    const existingOwner = await userModel.findUserByIdentityProviderUid(normalizedProvider, trimmedProviderUid);
+    if (existingOwner) {
+        if (String(existingOwner.id) === String(userId)) {
+            const error = new Error('이미 현재 계정에 연결된 소셜 계정입니다.');
+            error.status = 409;
+            error.code = 'SOCIAL_ALREADY_CONNECTED';
+            throw error;
+        }
+        const error = new Error('이미 다른 계정에 연결되었거나 가입된 소셜 계정입니다.');
+        error.status = 409;
+        error.code = 'SOCIAL_ALREADY_LINKED_TO_OTHER_ACCOUNT';
+        throw error;
+    }
+
+    const existingSameProvider = await userModel.findUserIdentity(userId, normalizedProvider);
+    if (existingSameProvider) {
+        const error = new Error(`이미 다른 ${normalizedProvider} 계정이 연결되어 있습니다. 기존 연결을 해제한 뒤 다시 시도해 주세요.`);
+        error.status = 409;
+        error.code = 'PROVIDER_ALREADY_CONNECTED';
+        throw error;
+    }
+
+    const identityId = generateIdentityId();
+    await userModel.insertUserIdentity({
+        id: identityId,
+        user_id: userId,
+        provider: normalizedProvider,
+        provider_uid: trimmedProviderUid,
+        password_hash: null,
+        provider_email: normalizedProviderEmail
+    });
+
+    return await userModel.getUserIdentitiesByUserId(userId);
+};
+
+/**
+ * 로그인 상태의 계정에서 연결된 소셜 계정 해제
+ * - 최초 가입 수단(LOCAL 또는 가장 먼저 연결된 수단) 및 마지막 남은 로그인 수단은 해제 불가
+ */
+export const disconnectSocialIdentity = async (userId, provider) => {
+    const normalizedProvider = String(provider || '').toUpperCase().trim();
+    if (normalizedProvider === 'LOCAL') {
+        const error = new Error('일반 이메일 로그인 수단은 연결을 해제할 수 없습니다.');
+        error.status = 400;
+        error.code = 'CANNOT_DISCONNECT_PRIMARY';
+        throw error;
+    }
+    if (!LINKABLE_SOCIAL_PROVIDERS.includes(normalizedProvider)) {
+        const error = new Error('올바르지 않은 소셜 제공자입니다.');
+        error.status = 400;
+        error.code = 'INVALID_SOCIAL_PROVIDER';
+        throw error;
+    }
+
+    const identities = await userModel.getUserIdentitiesByUserId(userId);
+    const target = identities.find((i) => String(i.provider).toUpperCase() === normalizedProvider);
+    if (!target) {
+        const error = new Error('연결되어 있지 않은 소셜 계정입니다.');
+        error.status = 404;
+        error.code = 'IDENTITY_NOT_FOUND';
+        throw error;
+    }
+    if (identities.length <= 1 || String(identities[0]?.provider).toUpperCase() === normalizedProvider) {
+        const error = new Error('최초 가입 수단 또는 마지막 남은 로그인 수단은 연결을 해제할 수 없습니다.');
+        error.status = 400;
+        error.code = 'CANNOT_DISCONNECT_PRIMARY';
+        throw error;
+    }
+
+    await userModel.deleteUserIdentity(userId, normalizedProvider);
+    return await userModel.getUserIdentitiesByUserId(userId);
+};
+
+const getOAuthJwtSecret = () => process.env.ACCESS_TOKEN_SECRET || 'wabami_access_key';
+
+const sanitizeReturnTo = (returnTo) => {
+    const raw = String(returnTo || '').trim();
+    if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/auth/')) {
+        return '/';
+    }
+    return raw;
+};
+
+export const createKakaoAuthorizeUrl = ({ mode = 'login', returnTo = '/', origin = null } = {}) => {
+    const normalizedMode = String(mode || '').toLowerCase().trim() === 'link' ? 'link' : 'login';
+    const safeReturnTo = normalizedMode === 'link' ? '/member/mypage?tab=settings' : sanitizeReturnTo(returnTo);
+    const { redirectUri } = getKakaoConfig({ origin });
+
+    const state = jwt.sign(
+        {
+            purpose: 'KAKAO_OAUTH_STATE',
+            mode: normalizedMode,
+            returnTo: safeReturnTo,
+            redirectUri,
+            nonce: crypto.randomBytes(8).toString('hex'),
+        },
+        getOAuthJwtSecret(),
+        { expiresIn: '10m' }
+    );
+
+    const { authorizeUrl } = buildKakaoAuthorizeUrl({
+        state,
+        forceLogin: normalizedMode === 'link',
+        origin,
+    });
+
+    return {
+        authorizeUrl,
+        redirectUri,
+        mode: normalizedMode,
+    };
+};
+
+export const verifyKakaoOAuthState = (state, expectedMode = null) => {
+    const cleanState = String(state || '').trim();
+    if (!cleanState) {
+        const error = new Error('유효하지 않은 카카오 인증 상태입니다. 다시 시도해주세요.');
+        error.status = 400;
+        error.code = 'INVALID_OAUTH_STATE';
+        throw error;
+    }
+    let decoded;
+    try {
+        decoded = jwt.verify(cleanState, getOAuthJwtSecret());
+    } catch {
+        const error = new Error('카카오 인증 세션이 만료되었습니다. 다시 시도해주세요.');
+        error.status = 400;
+        error.code = 'INVALID_OAUTH_STATE';
+        throw error;
+    }
+    if (!decoded || decoded.purpose !== 'KAKAO_OAUTH_STATE') {
+        const error = new Error('유효하지 않은 카카오 인증 상태입니다.');
+        error.status = 400;
+        error.code = 'INVALID_OAUTH_STATE';
+        throw error;
+    }
+    if (expectedMode && decoded.mode !== expectedMode) {
+        const error = new Error('카카오 인증 요청 모드가 일치하지 않습니다.');
+        error.status = 400;
+        error.code = 'INVALID_OAUTH_MODE';
+        throw error;
+    }
+    return decoded;
+};
+
+export const handleKakaoLoginCallback = async ({ code, state, clientIp = null } = {}) => {
+    const stateData = verifyKakaoOAuthState(state, 'login');
+    const { providerUid, email } = await exchangeKakaoCodeForProfile(code, stateData.redirectUri);
+
+    let existingIdentityUser = await userModel.findUserByIdentityProviderUid('KAKAO', providerUid);
+    if (existingIdentityUser && existingIdentityUser.status === 'WITHDRAWN') {
+        const withdrawnAtMs = existingIdentityUser.withdrawn_at ? new Date(existingIdentityUser.withdrawn_at).getTime() : 0;
+        const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+        if (!existingIdentityUser.withdrawn_purged_at && withdrawnAtMs && (Date.now() - withdrawnAtMs) < thirtyDaysMs) {
+            const error = new Error('탈퇴 후 30일 이내에는 동일 계정으로 재가입할 수 없습니다.');
+            error.status = 403;
+            error.code = 'WITHDRAWN_REJOIN_BLOCKED';
+            throw error;
+        }
+        if (!existingIdentityUser.withdrawn_purged_at) {
+            await userModel.purgeSingleWithdrawnUser(existingIdentityUser.id);
+        }
+        existingIdentityUser = null;
+    }
+
+    if (existingIdentityUser) {
+        if (existingIdentityUser.status === 'SUSPENDED' || existingIdentityUser.status === 'BANNED') {
+            const error = new Error('정지되었거나 이용할 수 없는 계정입니다.');
+            error.status = 403;
+            error.code = 'ACCOUNT_SUSPENDED';
+            throw error;
+        }
+
+        const refreshToken = jwt.sign(
+            { userId: existingIdentityUser.id, email: existingIdentityUser.email },
+            process.env.REFRESH_TOKEN_SECRET || 'wabami_refresh_key',
+            { expiresIn: process.env.REFRESH_TOKEN_EXPIRE || '7d' }
+        );
+        const accessToken = jwt.sign(
+            {
+                userId: existingIdentityUser.id,
+                email: existingIdentityUser.email,
+                nickname: existingIdentityUser.nickname,
+                role: existingIdentityUser.role || 'USER',
+            },
+            process.env.ACCESS_TOKEN_SECRET || 'wabami_access_key',
+            { expiresIn: process.env.ACCESS_TOKEN_EXPIRE || '15m' }
+        );
+
+        await userModel.updateLastLogin(existingIdentityUser.id, refreshToken, clientIp);
+
+        return {
+            status: 'LOGGED_IN',
+            user: {
+                id: existingIdentityUser.id,
+                email: existingIdentityUser.email,
+                nickname: existingIdentityUser.nickname,
+                role: existingIdentityUser.role,
+                profile_image_url: existingIdentityUser.profile_image_url,
+            },
+            accessToken,
+            refreshToken,
+            returnTo: stateData.returnTo || '/',
+        };
+    }
+
+    const signupToken = jwt.sign(
+        {
+            purpose: 'SOCIAL_SIGNUP',
+            provider: 'KAKAO',
+            providerUid,
+            email: email || null,
+            returnTo: stateData.returnTo || '/',
+        },
+        getOAuthJwtSecret(),
+        { expiresIn: '15m' }
+    );
+
+    return {
+        status: 'NEEDS_SIGNUP',
+        provider: 'KAKAO',
+        email: email || null,
+        signupToken,
+        returnTo: stateData.returnTo || '/',
+    };
+};
+
+export const completeSocialSignup = async ({
+    signupToken,
+    nickname,
+    email = null,
+    agreeMarketing = false,
+    clientIp = null,
+} = {}) => {
+    const cleanToken = String(signupToken || '').trim();
+    if (!cleanToken) {
+        const error = new Error('소셜 회원가입 인증 정보가 없습니다. 다시 로그인해주세요.');
+        error.status = 400;
+        error.code = 'SIGNUP_TOKEN_REQUIRED';
+        throw error;
+    }
+
+    let decoded;
+    try {
+        decoded = jwt.verify(cleanToken, getOAuthJwtSecret());
+    } catch {
+        const error = new Error('회원가입 대기 시간이 만료되었습니다. 카카오 로그인을 다시 시도해주세요.');
+        error.status = 400;
+        error.code = 'SIGNUP_TOKEN_EXPIRED';
+        throw error;
+    }
+
+    const provider = String(decoded?.provider || '').toUpperCase().trim();
+    const providerUid = String(decoded?.providerUid || '').trim();
+    if (decoded?.purpose !== 'SOCIAL_SIGNUP' || !LINKABLE_SOCIAL_PROVIDERS.includes(provider) || !providerUid) {
+        const error = new Error('유효하지 않은 소셜 가입 토큰입니다.');
+        error.status = 400;
+        error.code = 'INVALID_SIGNUP_TOKEN';
+        throw error;
+    }
+
+    const cleanNickname = String(nickname || '').trim();
+    if (cleanNickname.length < 2 || cleanNickname.length > 20) {
+        const error = new Error('닉네임은 2자 이상 20자 이하로 입력해주세요.');
+        error.status = 400;
+        error.code = 'INVALID_NICKNAME';
+        throw error;
+    }
+
+    const rawFinalEmail = decoded.email || email;
+    const normalizedEmail = rawFinalEmail ? String(rawFinalEmail).toLowerCase().trim() : '';
+    if (!normalizedEmail) {
+        const error = new Error('이메일 주소를 입력해주세요.');
+        error.status = 400;
+        error.code = 'EMAIL_REQUIRED';
+        throw error;
+    }
+    if (!EMAIL_REGEX.test(normalizedEmail)) {
+        const error = new Error('올바른 이메일 주소를 입력해주세요.');
+        error.status = 400;
+        error.code = 'INVALID_EMAIL';
+        throw error;
+    }
+
+    let existingIdentityUser = await userModel.findUserByIdentityProviderUid(provider, providerUid);
+    if (existingIdentityUser && existingIdentityUser.status === 'WITHDRAWN') {
+        const withdrawnAtMs = existingIdentityUser.withdrawn_at ? new Date(existingIdentityUser.withdrawn_at).getTime() : 0;
+        const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+        if (!existingIdentityUser.withdrawn_purged_at && withdrawnAtMs && (Date.now() - withdrawnAtMs) < thirtyDaysMs) {
+            const error = new Error('탈퇴 후 30일 이내에는 동일 계정으로 재가입할 수 없습니다.');
+            error.status = 403;
+            error.code = 'WITHDRAWN_REJOIN_BLOCKED';
+            throw error;
+        }
+        if (!existingIdentityUser.withdrawn_purged_at) {
+            await userModel.purgeSingleWithdrawnUser(existingIdentityUser.id);
+        }
+        existingIdentityUser = null;
+    }
+    if (existingIdentityUser) {
+        const error = new Error('이미 가입된 소셜 계정입니다. 다시 로그인해주세요.');
+        error.status = 409;
+        error.code = 'SOCIAL_ALREADY_REGISTERED';
+        throw error;
+    }
+
+    const nicknameCount = await userModel.checkNickname(cleanNickname);
+    if (nicknameCount > 0) {
+        const error = new Error('이미 사용 중인 닉네임입니다.');
+        error.status = 409;
+        error.code = 'ALREADY_EXIST_NICKNAME';
+        throw error;
+    }
+
+    const userId = generateUserId(normalizedEmail);
+    const identityId = generateIdentityId();
+
+    const refreshToken = jwt.sign(
+        { userId, email: normalizedEmail },
+        process.env.REFRESH_TOKEN_SECRET || 'wabami_refresh_key',
+        { expiresIn: process.env.REFRESH_TOKEN_EXPIRE || '7d' }
+    );
+    const accessToken = jwt.sign(
+        { userId, email: normalizedEmail, nickname: cleanNickname, role: 'USER' },
+        process.env.ACCESS_TOKEN_SECRET || 'wabami_access_key',
+        { expiresIn: process.env.ACCESS_TOKEN_EXPIRE || '15m' }
+    );
+
+    await userModel.insertUser({
+        id: userId,
+        email: normalizedEmail,
+        nickname: cleanNickname,
+        profile_image_url: null,
+        role: 'USER',
+        mentor_badge: 'NONE',
+        reward_points: 0,
+        refresh_token: refreshToken,
+        last_ip: clientIp,
+        terms_agreed: 1,
+        marketing_agreed: agreeMarketing ? 1 : 0,
+        status: 'ACTIVE',
+    });
+
+    await userModel.insertUserIdentity({
+        id: identityId,
+        user_id: userId,
+        provider,
+        provider_uid: providerUid,
+        password_hash: null,
+        provider_email: normalizedEmail,
+    });
+
+    await userModel.updateLastLogin(userId, refreshToken, clientIp);
+
+    return {
+        status: 'LOGGED_IN',
+        user: {
+            id: userId,
+            email: normalizedEmail,
+            nickname: cleanNickname,
+            role: 'USER',
+            profile_image_url: null,
+        },
+        accessToken,
+        refreshToken,
+        isNewUser: true,
+        returnTo: decoded.returnTo || '/',
+    };
+};
+
+export const handleKakaoLinkCallback = async ({ userId, code, state } = {}) => {
+    const stateData = verifyKakaoOAuthState(state, 'link');
+    const { providerUid, email } = await exchangeKakaoCodeForProfile(code, stateData.redirectUri);
+    const identities = await linkSocialIdentity(userId, {
+        provider: 'KAKAO',
+        providerUid,
+        providerEmail: email,
+    });
+    return {
+        success: true,
+        provider: 'KAKAO',
+        providerEmail: email,
+        identities,
     };
 };
 

@@ -174,7 +174,7 @@ export default function NoticeDetailClient({ noticeId }: { noticeId: string }) {
 
                     <Flex justify="space-between" align="center" gap={3} flexWrap="wrap">
                         <Text fontSize="12.5px" color="var(--waba-ink-3)">
-                            WABA 운영팀 · {formatDateShort(notice.created_at)} · 조회 {notice.view_count ?? 0}
+                            WABALOG 운영팀 · {formatDateShort(notice.created_at)} · 조회 {notice.view_count ?? 0}
                         </Text>
                         <Button
                             size="xs"

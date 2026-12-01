@@ -1,6 +1,6 @@
 import db from '../../config/db.js';
 import { createNotificationSafe } from './notificationModel.js';
-import { getPetCardById, getPetCardsByIds, deletePetCardsByPostId } from './petCardModel.js';
+import { getPetCardById, getPetCardsByIds, getCardImageUrlsByPostId } from './petCardModel.js';
 import { generateCommentId, generatePostId } from '../../utils/simpleUtils.js';
 import { deletePostFolder } from '../../utils/imageUtils.js';
 
@@ -1536,8 +1536,6 @@ export const deletePost = async (userId, postId, userRole = 'USER') => {
         [deleteType, userId, postId]
     );
 
-    await deletePetCardsByPostId(postId);
-
     return { success: true, deletedPostId: postId };
 };
 
@@ -1714,8 +1712,9 @@ export const cleanupExpiredPostsAndDrafts = async () => {
                 // 테이블/컬럼 미존재 시 무시
             }
         }
+        const keepCardImages = await getCardImageUrlsByPostId(row.id);
         await db.query(`DELETE FROM posts WHERE id = ?`, [row.id]);
-        await deletePostFolder(row.id, row.created_at);
+        await deletePostFolder(row.id, row.created_at, keepCardImages);
     };
 
     for (const row of expiredDrafts) {

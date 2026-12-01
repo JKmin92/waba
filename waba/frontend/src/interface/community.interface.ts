@@ -39,6 +39,7 @@ export interface PetCardItem {
   user_id: string;
   pet_id: string;
   post_id: string;
+  post_available?: boolean;
   image_url: string;
   title: string;
   location_label: string;

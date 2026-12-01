@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { cleanupExpiredAnalyticsData } from './src/models/analyticsModel.js';
 import { cleanupExpiredPostsAndDrafts } from './src/models/postModel.js';
+import { cleanupExpiredDeletedPetCards } from './src/models/petCardModel.js';
 import { cleanupExpiredWithdrawnUsers } from './src/models/userModel.js';
 
 dotenv.config();
@@ -35,6 +36,17 @@ const runScheduledCleanups = async () => {
         }
     } catch (err) {
         console.error('⚠️ [Post Retention] 만료 게시글 정리 실패:', err.message);
+    }
+
+    try {
+        const { purgedCards, deletedImageFiles } = await cleanupExpiredDeletedPetCards();
+        if (purgedCards > 0) {
+            console.log(
+                `🧹 [PetCard Retention] 30일 경과 삭제 포토카드 영구 정리 완료 (cards: ${purgedCards}건, images: ${deletedImageFiles}건)`
+            );
+        }
+    } catch (err) {
+        console.error('⚠️ [PetCard Retention] 만료 포토카드 정리 실패:', err.message);
     }
 
     try {
