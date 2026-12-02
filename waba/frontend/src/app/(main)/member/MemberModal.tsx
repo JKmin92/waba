@@ -4,6 +4,7 @@ import { Button, CloseButton, Dialog, Flex, Portal } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import LoginClient from "./login/LoginClient";
 import JoinClient from "./join/JoinClient";
+import ResetPasswordClient from "./login/ResetPasswordClient";
 
 interface MemberModalProps {
     open?: boolean;
@@ -31,13 +32,15 @@ export default function MemberModal({
     };
 
     const [isEmailMode, setIsEmailMode] = useState(false);
-    const [modalType, setModalType] = useState<'login' | 'join'>('login');
+    const [modalType, setModalType] = useState<'login' | 'join' | 'resetPassword'>('login');
+    const [resetInitialEmail, setResetInitialEmail] = useState("");
 
     useEffect(() => {
         const handleOpenLogin = () => {
             setOpen(true);
             setIsEmailMode(false);
             setModalType('login');
+            setResetInitialEmail("");
         };
 
         window.addEventListener('open-login-modal', handleOpenLogin);
@@ -52,6 +55,7 @@ export default function MemberModal({
                 if (!e.open) {
                     setIsEmailMode(false)
                     setModalType('login')
+                    setResetInitialEmail("")
                 }
             }}
             placement="center"
@@ -91,7 +95,22 @@ export default function MemberModal({
                         >
                             <Flex>
                                 {modalType === 'login' ? (
-                                    <LoginClient isEmailMode={isEmailMode} setIsEmailMode={setIsEmailMode} setModalType={setModalType} setOpen={setOpen} />
+                                    <LoginClient
+                                        isEmailMode={isEmailMode}
+                                        setIsEmailMode={setIsEmailMode}
+                                        setModalType={setModalType}
+                                        setOpen={setOpen}
+                                        onOpenResetPassword={(prefillEmail) => {
+                                            setResetInitialEmail(prefillEmail || "");
+                                            setModalType('resetPassword');
+                                        }}
+                                    />
+                                ) : modalType === 'resetPassword' ? (
+                                    <ResetPasswordClient
+                                        initialEmail={resetInitialEmail}
+                                        setModalType={setModalType}
+                                        setIsEmailMode={setIsEmailMode}
+                                    />
                                 ) : (
                                     <JoinClient setModalType={setModalType} setOpen={setOpen} />
                                 )}

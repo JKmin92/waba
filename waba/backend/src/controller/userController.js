@@ -834,3 +834,140 @@ export const handleKakaoLinkCallback = async (req, res, next) => {
         next(e);
     }
 };
+
+export const getNaverAuthorizeUrl = async (req, res, next) => {
+    try {
+        const { mode, returnTo, origin } = req.query || {};
+        const result = userService.createNaverAuthorizeUrl({ mode, returnTo, origin });
+        return res.status(200).json({ success: true, ...result });
+    } catch (e) {
+        if (e.status) {
+            return res.status(e.status).json({ success: false, code: e.code, message: e.message });
+        }
+        next(e);
+    }
+};
+
+export const handleNaverLoginCallback = async (req, res, next) => {
+    try {
+        const { code, state } = req.body || {};
+        const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+        const result = await userService.handleNaverLoginCallback({ code, state, clientIp });
+        return res.status(200).json({ success: true, ...result });
+    } catch (e) {
+        if (e.status) {
+            return res.status(e.status).json({ success: false, code: e.code, message: e.message });
+        }
+        next(e);
+    }
+};
+
+export const handleNaverLinkCallback = async (req, res, next) => {
+    try {
+        const userId = req.user?.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: '로그인이 필요한 서비스입니다.' });
+        }
+        const { code, state } = req.body || {};
+        const result = await userService.handleNaverLinkCallback({ userId, code, state });
+        return res.status(200).json(result);
+    } catch (e) {
+        if (e.status) {
+            return res.status(e.status).json({ success: false, code: e.code, message: e.message });
+        }
+        next(e);
+    }
+};
+
+export const getGoogleAuthorizeUrl = async (req, res, next) => {
+    try {
+        const { mode, returnTo, origin } = req.query || {};
+        const result = userService.createGoogleAuthorizeUrl({ mode, returnTo, origin });
+        return res.status(200).json({ success: true, ...result });
+    } catch (e) {
+        if (e.status) {
+            return res.status(e.status).json({ success: false, code: e.code, message: e.message });
+        }
+        next(e);
+    }
+};
+
+export const handleGoogleLoginCallback = async (req, res, next) => {
+    try {
+        const { code, state } = req.body || {};
+        const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+        const result = await userService.handleGoogleLoginCallback({ code, state, clientIp });
+        return res.status(200).json({ success: true, ...result });
+    } catch (e) {
+        if (e.status) {
+            return res.status(e.status).json({ success: false, code: e.code, message: e.message });
+        }
+        next(e);
+    }
+};
+
+export const handleGoogleLinkCallback = async (req, res, next) => {
+    try {
+        const userId = req.user?.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: '로그인이 필요한 서비스입니다.' });
+        }
+        const { code, state } = req.body || {};
+        const result = await userService.handleGoogleLinkCallback({ userId, code, state });
+        return res.status(200).json(result);
+    } catch (e) {
+        if (e.status) {
+            return res.status(e.status).json({ success: false, code: e.code, message: e.message });
+        }
+        next(e);
+    }
+};
+
+export const sendPasswordResetOtp = async (req, res, next) => {
+    try {
+        const { email } = req.body || {};
+        const result = await userService.sendPasswordResetOtp(email);
+        return res.status(200).json(result);
+    } catch (e) {
+        if (e.status) {
+            return res.status(e.status).json({
+                success: false,
+                code: e.code,
+                message: e.message,
+                ...(e.retryAfter !== undefined ? { retryAfter: e.retryAfter } : {}),
+            });
+        }
+        next(e);
+    }
+};
+
+export const verifyPasswordResetOtp = async (req, res, next) => {
+    try {
+        const { email, code } = req.body || {};
+        const result = await userService.verifyPasswordResetOtp(email, code);
+        return res.status(200).json(result);
+    } catch (e) {
+        if (e.status) {
+            return res.status(e.status).json({
+                success: false,
+                code: e.code,
+                message: e.message,
+                ...(e.remainingAttempts !== undefined ? { remainingAttempts: e.remainingAttempts } : {}),
+            });
+        }
+        next(e);
+    }
+};
+
+export const confirmPasswordReset = async (req, res, next) => {
+    try {
+        const { email, resetToken, newPassword } = req.body || {};
+        const result = await userService.confirmPasswordReset({ email, resetToken, newPassword });
+        return res.status(200).json(result);
+    } catch (e) {
+        if (e.status) {
+            return res.status(e.status).json({ success: false, code: e.code, message: e.message });
+        }
+        next(e);
+    }
+};

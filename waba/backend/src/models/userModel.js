@@ -1930,3 +1930,27 @@ export const cleanupOldEmailOtps = async () => {
         `DELETE FROM email_otp_verifications WHERE created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)`
     );
 };
+
+const SOCIAL_PROVIDER_ORDER = ['KAKAO', 'NAVER', 'GOOGLE', 'APPLE'];
+
+export const findSocialProvidersByEmail = async (email) => {
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    const sql = `
+        SELECT DISTINCT UPPER(ui.provider) AS provider
+        FROM user_identities ui
+        JOIN users u ON ui.user_id = u.id
+        WHERE u.status = 'ACTIVE'
+          AND ui.provider IN ('KAKAO', 'NAVER', 'GOOGLE', 'APPLE')
+          AND (LOWER(ui.provider_email) = ? OR LOWER(u.email) = ?)
+    `;
+    const [rows] = await db.query(sql, [normalizedEmail, normalizedEmail]);
+    const found = new Set(rows.map((r) => String(r.provider || '').toUpperCase()));
+    return SOCIAL_PROVIDER_ORDER.filter((p) => found.has(p));
+};
+
+export const clearUserRefreshToken = async (userId) => {
+    await db.query(
+        `UPDATE users SET refresh_token = NULL, updated_at = NOW() WHERE id = ?`,
+        [userId]
+    );
+};

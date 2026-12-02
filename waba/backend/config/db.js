@@ -873,12 +873,12 @@ const pool = mysql.createPool({
             console.log("✅ [DB Migration] users.idx_users_email 인덱스 추가 완료.");
         }
 
-        // 26) 일반 회원가입 이메일 OTP 인증(email_otp_verifications) 테이블 생성
+        // 26) 일반 회원가입 및 비밀번호 재설정 이메일 OTP 인증(email_otp_verifications) 테이블 생성
         await pool.query(`
             CREATE TABLE IF NOT EXISTS \`email_otp_verifications\` (
               \`id\` BIGINT AUTO_INCREMENT PRIMARY KEY,
               \`email\` VARCHAR(255) NOT NULL,
-              \`purpose\` ENUM('SIGNUP') NOT NULL DEFAULT 'SIGNUP',
+              \`purpose\` ENUM('SIGNUP', 'PASSWORD_RESET') NOT NULL DEFAULT 'SIGNUP',
               \`code_hash\` VARCHAR(128) NOT NULL,
               \`attempts\` TINYINT UNSIGNED NOT NULL DEFAULT 0,
               \`expires_at\` DATETIME NOT NULL,
@@ -893,6 +893,15 @@ const pool = mysql.createPool({
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         `);
         console.log("✅ [DB Migration] email_otp_verifications 테이블 확인/생성 완료.");
+
+        // 27) email_otp_verifications.purpose에 PASSWORD_RESET ENUM 값 추가
+        const [otpPurposeCols] = await pool.query("SHOW COLUMNS FROM `email_otp_verifications` LIKE 'purpose'");
+        if (otpPurposeCols.length > 0 && !String(otpPurposeCols[0].Type || '').includes("'PASSWORD_RESET'")) {
+            await pool.query(
+                "ALTER TABLE `email_otp_verifications` MODIFY COLUMN `purpose` ENUM('SIGNUP', 'PASSWORD_RESET') NOT NULL DEFAULT 'SIGNUP'"
+            );
+            console.log("✅ [DB Migration] email_otp_verifications.purpose PASSWORD_RESET ENUM 확장 완료.");
+        }
     } catch (err) {
         console.error("⚠️ [DB Migration] pet_journeys/posts 테이블 생성 실패:", err.message);
     }

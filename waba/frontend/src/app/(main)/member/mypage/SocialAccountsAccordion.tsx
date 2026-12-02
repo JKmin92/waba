@@ -16,10 +16,15 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { LuChevronDown, LuLink2, LuMail } from 'react-icons/lu';
 import axiosInstance from '@/utils/api';
 import { startKakaoOAuth } from '@/utils/kakaoAuth';
+import { startNaverOAuth } from '@/utils/naverAuth';
+import { startGoogleOAuth } from '@/utils/googleAuth';
 import { toaster } from '@/components/ui/toaster';
 import { UserIdentityInfo } from './ProfileSection';
 
 type ProviderKey = 'LOCAL' | 'KAKAO' | 'NAVER' | 'GOOGLE' | 'APPLE';
+
+// Apple Developer 등록 및 HTTPS 도메인 적용 후 true로 전환
+const SHOW_APPLE_LOGIN = false;
 
 const PROVIDER_META: Record<ProviderKey, { name: string; shortName: string }> = {
     LOCAL: { name: '일반 이메일', shortName: '이메일' },
@@ -175,9 +180,6 @@ export default function SocialAccountsAccordion({
     ).toUpperCase() as ProviderKey;
 
     const isLocalAccount = resolvedPrimary === 'LOCAL' || Boolean(hasLocalPassword);
-    const visibleProviders: ProviderKey[] = isLocalAccount
-        ? ['LOCAL', 'KAKAO', 'NAVER', 'GOOGLE', 'APPLE']
-        : ['KAKAO', 'NAVER', 'GOOGLE', 'APPLE'];
 
     const identityMap = new Map<string, UserIdentityInfo>();
     for (const id of localIdentities) {
@@ -189,19 +191,33 @@ export default function SocialAccountsAccordion({
         identityMap.set('LOCAL', { provider: 'LOCAL', provider_email: email });
     }
 
+    const socialProviders: ProviderKey[] =
+        SHOW_APPLE_LOGIN || identityMap.has('APPLE')
+            ? ['KAKAO', 'NAVER', 'GOOGLE', 'APPLE']
+            : ['KAKAO', 'NAVER', 'GOOGLE'];
+    const visibleProviders: ProviderKey[] = isLocalAccount
+        ? ['LOCAL', ...socialProviders]
+        : socialProviders;
+
     const connectedCount = visibleProviders.filter((p) => identityMap.has(p)).length;
 
     const handleConfirmConnect = async () => {
         if (!connectTarget) return;
         const target = connectTarget;
         const name = PROVIDER_META[target].name;
-        if (target === 'KAKAO') {
+        if (target === 'KAKAO' || target === 'NAVER' || target === 'GOOGLE') {
             setConnectTarget(null);
             try {
-                await startKakaoOAuth('link', '/member/mypage?tab=settings');
+                if (target === 'KAKAO') {
+                    await startKakaoOAuth('link', '/member/mypage?tab=settings');
+                } else if (target === 'NAVER') {
+                    await startNaverOAuth('link', '/member/mypage?tab=settings');
+                } else {
+                    await startGoogleOAuth('link', '/member/mypage?tab=settings');
+                }
             } catch (err: any) {
                 toaster.create({
-                    title: err?.response?.data?.message || err?.message || '카카오 계정 연결을 시작하지 못했습니다.',
+                    title: err?.response?.data?.message || err?.message || `${name} 계정 연결을 시작하지 못했습니다.`,
                     type: 'error',
                 });
             }
@@ -335,7 +351,7 @@ export default function SocialAccountsAccordion({
                                         내 계정 이메일: {email || '-'}
                                     </Text>
                                     <Text fontSize="11.5px" color="var(--waba-ink-2)" lineHeight="1.5">
-                                        이메일 주소가 다르더라도 카카오·네이버·Google·Apple 계정을 현재 계정에 자유롭게 연결할 수 있어요. 연결된 소셜 계정으로 로그인하면 이 계정으로 바로 접속되며, 연결하지 않은 소셜 계정으로 로그인하면 별도 신규 회원으로 가입돼요.
+                                        이메일 주소가 다르더라도 {SHOW_APPLE_LOGIN ? '카카오·네이버·Google·Apple' : '카카오·네이버·Google'} 계정을 현재 계정에 자유롭게 연결할 수 있어요. 연결된 소셜 계정으로 로그인하면 이 계정으로 바로 접속되며, 연결하지 않은 소셜 계정으로 로그인하면 별도 신규 회원으로 가입돼요.
                                     </Text>
                                 </Box>
 

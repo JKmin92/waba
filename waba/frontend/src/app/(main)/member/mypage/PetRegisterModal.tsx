@@ -2,7 +2,6 @@
 
 import {
     Avatar,
-    Badge,
     Box,
     Button,
     CloseButton,
@@ -237,8 +236,6 @@ export default function PetRegisterModal({
         }
     };
 
-    const showFirstRewardBadge = !isEditMode && !firstPetRewardClaimed && existingPetsCount === 0;
-
     return (
         <Dialog.Root
             open={open}
@@ -289,21 +286,6 @@ export default function PetRegisterModal({
                                     <Dialog.Title fontSize="20px" fontWeight="800" color="var(--waba-ink)">
                                         {isEditMode ? '반려동물 프로필 수정' : '새 반려동물 등록'}
                                     </Dialog.Title>
-                                    {showFirstRewardBadge && (
-                                        <Badge
-                                            bg="var(--waba-purple-soft)"
-                                            color="var(--waba-purple-text)"
-                                            border="1px solid"
-                                            borderColor="var(--waba-purple-border)"
-                                            rounded="full"
-                                            px={2.5}
-                                            py={0.5}
-                                            fontSize="11px"
-                                            fontWeight="800"
-                                        >
-                                            🎁 첫 등록 +3,000P
-                                        </Badge>
-                                    )}
                                 </HStack>
                                 <Text fontSize="12px" color="var(--waba-ink-3)">
                                     함께하는 소중한 가족의 프로필을 등록해 주세요

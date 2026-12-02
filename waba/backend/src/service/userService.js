@@ -6,8 +6,10 @@ import { generateUserId, generateIdentityId, generatePetId } from '../../utils/s
 import { processAndSaveProfileImage, deleteProfileImageFile, processAndSavePetAvatar } from '../../utils/imageUtils.js';
 import { extractPetHealthEvent } from './geminiService.js';
 import { validatePasswordPolicy } from '../../utils/passwordUtils.js';
-import { sendSignupOtpEmail } from '../../utils/emailUtils.js';
+import { sendSignupOtpEmail, sendPasswordResetOtpEmail } from '../../utils/emailUtils.js';
 import { buildKakaoAuthorizeUrl, exchangeKakaoCodeForProfile, getKakaoConfig } from '../../utils/kakaoOAuth.js';
+import { buildNaverAuthorizeUrl, exchangeNaverCodeForProfile, getNaverConfig } from '../../utils/naverOAuth.js';
+import { buildGoogleAuthorizeUrl, exchangeGoogleCodeForProfile, getGoogleConfig } from '../../utils/googleOAuth.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const OTP_TTL_SECONDS = 300;
@@ -164,40 +166,8 @@ export const checkEmail = async (email) => {
     return await userModel.checkEmail(normalizedEmail);
 };
 
-export const sendSignupEmailOtp = async (email) => {
-    const normalizedEmail = String(email || '').toLowerCase().trim();
-    if (!EMAIL_REGEX.test(normalizedEmail)) {
-        const error = new Error('올바른 이메일 주소를 입력해주세요.');
-        error.status = 400;
-        error.code = 'INVALID_EMAIL';
-        throw error;
-    }
-
-    // 1. 일반(LOCAL) 계정 중복 및 탈퇴 유예 기간 확인 (소셜 계정은 독립 취급)
-    let existingLocalUser = await userModel.findLocalUserByEmail(normalizedEmail);
-    if (existingLocalUser && existingLocalUser.status === 'WITHDRAWN') {
-        const withdrawnAtMs = existingLocalUser.withdrawn_at ? new Date(existingLocalUser.withdrawn_at).getTime() : 0;
-        const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
-        if (!existingLocalUser.withdrawn_purged_at && withdrawnAtMs && (Date.now() - withdrawnAtMs) < thirtyDaysMs) {
-            const error = new Error('탈퇴 후 30일 이내에는 동일 이메일로 재가입할 수 없습니다.');
-            error.status = 409;
-            error.code = 'WITHDRAWN_REJOIN_BLOCKED';
-            throw error;
-        }
-        if (!existingLocalUser.withdrawn_purged_at) {
-            await userModel.purgeSingleWithdrawnUser(existingLocalUser.id);
-        }
-        existingLocalUser = null;
-    }
-    if (existingLocalUser) {
-        const error = new Error('이미 가입된 이메일 주소입니다.');
-        error.status = 409;
-        error.code = 'ALREADY_EXIST_EMAIL';
-        throw error;
-    }
-
-    // 2. 재발송 쿨다운 및 시간당 발송 횟수 제한
-    const latest = await userModel.getLatestEmailOtp(normalizedEmail, 'SIGNUP');
+const issueAndSendEmailOtp = async (normalizedEmail, purpose, sendMailFn) => {
+    const latest = await userModel.getLatestEmailOtp(normalizedEmail, purpose);
     if (latest && Number(latest.elapsed_seconds) < OTP_COOLDOWN_SECONDS) {
         const retryAfter = Math.max(1, OTP_COOLDOWN_SECONDS - Number(latest.elapsed_seconds));
         const error = new Error(`인증번호는 ${retryAfter}초 후에 다시 요청할 수 있습니다.`);
@@ -207,7 +177,7 @@ export const sendSignupEmailOtp = async (email) => {
         throw error;
     }
 
-    const hourlyCount = await userModel.countRecentEmailOtps(normalizedEmail, 'SIGNUP', 60);
+    const hourlyCount = await userModel.countRecentEmailOtps(normalizedEmail, purpose, 60);
     if (hourlyCount >= OTP_HOURLY_LIMIT) {
         const error = new Error('인증번호 요청 횟수가 너무 많습니다. 잠시 후 다시 시도해주세요.');
         error.status = 429;
@@ -217,26 +187,24 @@ export const sendSignupEmailOtp = async (email) => {
 
     userModel.cleanupOldEmailOtps().catch(() => {});
 
-    // 3. 6자리 랜덤 숫자 생성 및 해시 저장
     const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
     const codeHash = hashOtpCode(normalizedEmail, code);
     const otpId = await userModel.createEmailOtp({
         email: normalizedEmail,
-        purpose: 'SIGNUP',
+        purpose,
         codeHash,
         ttlSeconds: OTP_TTL_SECONDS,
     });
 
-    // 4. 이메일 발송 (실패 시 쿨다운 페널티가 남지 않도록 레코드 롤백)
     try {
-        await sendSignupOtpEmail({
+        await sendMailFn({
             to: normalizedEmail,
             code,
             expiresMinutes: Math.floor(OTP_TTL_SECONDS / 60),
         });
     } catch (mailError) {
         await userModel.deleteEmailOtpById(otpId).catch(() => {});
-        console.error('[Email OTP] 메일 발송 실패:', mailError?.message || mailError);
+        console.error(`[Email OTP:${purpose}] 메일 발송 실패:`, mailError?.message || mailError);
         const error = new Error('인증 메일 발송에 실패했습니다. 잠시 후 다시 시도해주세요.');
         error.status = 500;
         error.code = 'EMAIL_SEND_FAILED';
@@ -244,14 +212,12 @@ export const sendSignupEmailOtp = async (email) => {
     }
 
     return {
-        success: true,
-        message: '인증번호가 이메일로 발송되었습니다.',
         expiresIn: OTP_TTL_SECONDS,
         cooldownSeconds: OTP_COOLDOWN_SECONDS,
     };
 };
 
-export const verifySignupEmailOtp = async (email, code) => {
+const verifyEmailOtpForPurpose = async (email, code, purpose) => {
     const normalizedEmail = String(email || '').toLowerCase().trim();
     if (!EMAIL_REGEX.test(normalizedEmail)) {
         const error = new Error('올바른 이메일 주소를 입력해주세요.');
@@ -268,7 +234,7 @@ export const verifySignupEmailOtp = async (email, code) => {
         throw error;
     }
 
-    const latest = await userModel.getLatestEmailOtp(normalizedEmail, 'SIGNUP');
+    const latest = await userModel.getLatestEmailOtp(normalizedEmail, purpose);
     if (!latest || latest.used_at) {
         const error = new Error('인증번호를 먼저 요청해주세요.');
         error.status = 400;
@@ -317,11 +283,193 @@ export const verifySignupEmailOtp = async (email, code) => {
     await userModel.markEmailOtpVerified(latest.id, tokenHash, OTP_VERIFY_TOKEN_TTL_MINUTES);
 
     return {
-        success: true,
-        verified: true,
         verificationToken,
         expiresIn: OTP_VERIFY_TOKEN_TTL_MINUTES * 60,
+    };
+};
+
+export const sendSignupEmailOtp = async (email) => {
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    if (!EMAIL_REGEX.test(normalizedEmail)) {
+        const error = new Error('올바른 이메일 주소를 입력해주세요.');
+        error.status = 400;
+        error.code = 'INVALID_EMAIL';
+        throw error;
+    }
+
+    // 1. 일반(LOCAL) 계정 중복 및 탈퇴 유예 기간 확인 (소셜 계정은 독립 취급)
+    let existingLocalUser = await userModel.findLocalUserByEmail(normalizedEmail);
+    if (existingLocalUser && existingLocalUser.status === 'WITHDRAWN') {
+        const withdrawnAtMs = existingLocalUser.withdrawn_at ? new Date(existingLocalUser.withdrawn_at).getTime() : 0;
+        const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+        if (!existingLocalUser.withdrawn_purged_at && withdrawnAtMs && (Date.now() - withdrawnAtMs) < thirtyDaysMs) {
+            const error = new Error('탈퇴 후 30일 이내에는 동일 이메일로 재가입할 수 없습니다.');
+            error.status = 409;
+            error.code = 'WITHDRAWN_REJOIN_BLOCKED';
+            throw error;
+        }
+        if (!existingLocalUser.withdrawn_purged_at) {
+            await userModel.purgeSingleWithdrawnUser(existingLocalUser.id);
+        }
+        existingLocalUser = null;
+    }
+    if (existingLocalUser) {
+        const error = new Error('이미 가입된 이메일 주소입니다.');
+        error.status = 409;
+        error.code = 'ALREADY_EXIST_EMAIL';
+        throw error;
+    }
+
+    const meta = await issueAndSendEmailOtp(normalizedEmail, 'SIGNUP', sendSignupOtpEmail);
+    return {
+        success: true,
+        message: '인증번호가 이메일로 발송되었습니다.',
+        ...meta,
+    };
+};
+
+export const verifySignupEmailOtp = async (email, code) => {
+    const result = await verifyEmailOtpForPurpose(email, code, 'SIGNUP');
+    return {
+        success: true,
+        verified: true,
+        ...result,
         message: '이메일 인증이 완료되었습니다.',
+    };
+};
+
+export const sendPasswordResetOtp = async (email) => {
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    if (!EMAIL_REGEX.test(normalizedEmail)) {
+        const error = new Error('올바른 이메일 주소를 입력해주세요.');
+        error.status = 400;
+        error.code = 'INVALID_EMAIL';
+        throw error;
+    }
+
+    let localUser = await userModel.findLocalUserByEmail(normalizedEmail);
+    if (localUser && localUser.status === 'WITHDRAWN') {
+        const withdrawnAtMs = localUser.withdrawn_at ? new Date(localUser.withdrawn_at).getTime() : 0;
+        const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+        if (!localUser.withdrawn_purged_at && withdrawnAtMs && (Date.now() - withdrawnAtMs) < thirtyDaysMs) {
+            const error = new Error('탈퇴 처리된 계정입니다. 30일 이내 고객센터를 통해 복구 신청이 가능합니다.');
+            error.status = 403;
+            error.code = 'USER_WITHDRAWN';
+            throw error;
+        }
+        if (!localUser.withdrawn_purged_at) {
+            await userModel.purgeSingleWithdrawnUser(localUser.id);
+        }
+        localUser = null;
+    }
+
+    if (localUser) {
+        if (localUser.status !== 'ACTIVE') {
+            const error = new Error('정지되었거나 이용할 수 없는 계정입니다.');
+            error.status = 403;
+            error.code = 'ACCOUNT_SUSPENDED';
+            throw error;
+        }
+
+        const meta = await issueAndSendEmailOtp(
+            normalizedEmail,
+            'PASSWORD_RESET',
+            sendPasswordResetOtpEmail
+        );
+        return {
+            success: true,
+            status: 'OTP_SENT',
+            email: normalizedEmail,
+            ...meta,
+            message: '비밀번호 재설정 인증번호가 이메일로 발송되었습니다.',
+        };
+    }
+
+    // 일반 회원이 없는 경우 동일 이메일로 가입/연결된 소셜 계정 안내
+    const providers = await userModel.findSocialProvidersByEmail(normalizedEmail);
+    if (providers.length > 0) {
+        return {
+            success: true,
+            status: 'SOCIAL_ONLY',
+            email: normalizedEmail,
+            providers,
+            message: '간편 로그인으로 가입된 계정입니다. 아래 연결된 채널로 로그인해주세요.',
+        };
+    }
+
+    const error = new Error('가입된 이메일을 찾을 수 없습니다. 이메일 주소를 다시 확인해주세요.');
+    error.status = 404;
+    error.code = 'ACCOUNT_NOT_FOUND';
+    throw error;
+};
+
+export const verifyPasswordResetOtp = async (email, code) => {
+    const result = await verifyEmailOtpForPurpose(email, code, 'PASSWORD_RESET');
+    return {
+        success: true,
+        verified: true,
+        resetToken: result.verificationToken,
+        expiresIn: result.expiresIn,
+        message: '이메일 인증이 완료되었습니다. 새 비밀번호를 입력해주세요.',
+    };
+};
+
+export const confirmPasswordReset = async ({ email, resetToken, newPassword } = {}) => {
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    if (!EMAIL_REGEX.test(normalizedEmail)) {
+        const error = new Error('올바른 이메일 주소를 입력해주세요.');
+        error.status = 400;
+        error.code = 'INVALID_EMAIL';
+        throw error;
+    }
+
+    const cleanToken = String(resetToken || '').trim();
+    const verifiedOtp = cleanToken
+        ? await userModel.findValidVerifiedEmailOtp(
+              normalizedEmail,
+              hashVerificationToken(cleanToken),
+              'PASSWORD_RESET'
+          )
+        : null;
+    if (!verifiedOtp) {
+        const error = new Error('이메일 인증이 만료되었거나 유효하지 않습니다. 다시 인증해주세요.');
+        error.status = 400;
+        error.code = 'RESET_TOKEN_INVALID';
+        throw error;
+    }
+
+    const localUser = await userModel.findLocalUserByEmail(normalizedEmail);
+    if (!localUser || localUser.status !== 'ACTIVE') {
+        const error = new Error('비밀번호를 재설정할 수 있는 일반 회원 계정을 찾을 수 없습니다.');
+        error.status = 404;
+        error.code = 'ACCOUNT_NOT_FOUND';
+        throw error;
+    }
+
+    const pwValidation = validatePasswordPolicy(newPassword, normalizedEmail);
+    if (!pwValidation.valid) {
+        const error = new Error(pwValidation.message);
+        error.status = 400;
+        error.code = pwValidation.code;
+        throw error;
+    }
+
+    const currentHash = await userModel.getUserPasswordHash(localUser.id);
+    if (currentHash && (await bcrypt.compare(String(newPassword), currentHash))) {
+        const error = new Error('새 비밀번호는 현재 비밀번호와 다르게 입력해주세요.');
+        error.status = 400;
+        error.code = 'SAME_AS_CURRENT_PASSWORD';
+        throw error;
+    }
+
+    const newHash = await bcrypt.hash(String(newPassword), 12);
+    await userModel.updateLocalPasswordHash(localUser.id, newHash);
+    await userModel.clearUserRefreshToken(localUser.id);
+    await userModel.markEmailOtpUsed(verifiedOtp.id);
+
+    return {
+        success: true,
+        message: '비밀번호가 성공적으로 재설정되었습니다. 새 비밀번호로 로그인해주세요.',
     };
 };
 
@@ -678,16 +826,12 @@ const sanitizeReturnTo = (returnTo) => {
     return raw;
 };
 
-export const createKakaoAuthorizeUrl = ({ mode = 'login', returnTo = '/', origin = null } = {}) => {
-    const normalizedMode = String(mode || '').toLowerCase().trim() === 'link' ? 'link' : 'login';
-    const safeReturnTo = normalizedMode === 'link' ? '/member/mypage?tab=settings' : sanitizeReturnTo(returnTo);
-    const { redirectUri } = getKakaoConfig({ origin });
-
-    const state = jwt.sign(
+const createSignedOAuthState = ({ purpose, mode, returnTo, redirectUri }) =>
+    jwt.sign(
         {
-            purpose: 'KAKAO_OAUTH_STATE',
-            mode: normalizedMode,
-            returnTo: safeReturnTo,
+            purpose,
+            mode,
+            returnTo,
             redirectUri,
             nonce: crypto.randomBytes(8).toString('hex'),
         },
@@ -695,23 +839,10 @@ export const createKakaoAuthorizeUrl = ({ mode = 'login', returnTo = '/', origin
         { expiresIn: '10m' }
     );
 
-    const { authorizeUrl } = buildKakaoAuthorizeUrl({
-        state,
-        forceLogin: normalizedMode === 'link',
-        origin,
-    });
-
-    return {
-        authorizeUrl,
-        redirectUri,
-        mode: normalizedMode,
-    };
-};
-
-export const verifyKakaoOAuthState = (state, expectedMode = null) => {
+const verifySignedOAuthState = (state, { purpose, expectedMode = null, label = '소셜' }) => {
     const cleanState = String(state || '').trim();
     if (!cleanState) {
-        const error = new Error('유효하지 않은 카카오 인증 상태입니다. 다시 시도해주세요.');
+        const error = new Error(`유효하지 않은 ${label} 인증 상태입니다. 다시 시도해주세요.`);
         error.status = 400;
         error.code = 'INVALID_OAUTH_STATE';
         throw error;
@@ -720,19 +851,19 @@ export const verifyKakaoOAuthState = (state, expectedMode = null) => {
     try {
         decoded = jwt.verify(cleanState, getOAuthJwtSecret());
     } catch {
-        const error = new Error('카카오 인증 세션이 만료되었습니다. 다시 시도해주세요.');
+        const error = new Error(`${label} 인증 세션이 만료되었습니다. 다시 시도해주세요.`);
         error.status = 400;
         error.code = 'INVALID_OAUTH_STATE';
         throw error;
     }
-    if (!decoded || decoded.purpose !== 'KAKAO_OAUTH_STATE') {
-        const error = new Error('유효하지 않은 카카오 인증 상태입니다.');
+    if (!decoded || decoded.purpose !== purpose) {
+        const error = new Error(`유효하지 않은 ${label} 인증 상태입니다.`);
         error.status = 400;
         error.code = 'INVALID_OAUTH_STATE';
         throw error;
     }
     if (expectedMode && decoded.mode !== expectedMode) {
-        const error = new Error('카카오 인증 요청 모드가 일치하지 않습니다.');
+        const error = new Error(`${label} 인증 요청 모드가 일치하지 않습니다.`);
         error.status = 400;
         error.code = 'INVALID_OAUTH_MODE';
         throw error;
@@ -740,11 +871,14 @@ export const verifyKakaoOAuthState = (state, expectedMode = null) => {
     return decoded;
 };
 
-export const handleKakaoLoginCallback = async ({ code, state, clientIp = null } = {}) => {
-    const stateData = verifyKakaoOAuthState(state, 'login');
-    const { providerUid, email } = await exchangeKakaoCodeForProfile(code, stateData.redirectUri);
-
-    let existingIdentityUser = await userModel.findUserByIdentityProviderUid('KAKAO', providerUid);
+const resolveSocialCallbackOutcome = async ({
+    provider,
+    providerUid,
+    email = null,
+    returnTo = '/',
+    clientIp = null,
+}) => {
+    let existingIdentityUser = await userModel.findUserByIdentityProviderUid(provider, providerUid);
     if (existingIdentityUser && existingIdentityUser.status === 'WITHDRAWN') {
         const withdrawnAtMs = existingIdentityUser.withdrawn_at ? new Date(existingIdentityUser.withdrawn_at).getTime() : 0;
         const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
@@ -797,17 +931,17 @@ export const handleKakaoLoginCallback = async ({ code, state, clientIp = null } 
             },
             accessToken,
             refreshToken,
-            returnTo: stateData.returnTo || '/',
+            returnTo: returnTo || '/',
         };
     }
 
     const signupToken = jwt.sign(
         {
             purpose: 'SOCIAL_SIGNUP',
-            provider: 'KAKAO',
+            provider,
             providerUid,
             email: email || null,
-            returnTo: stateData.returnTo || '/',
+            returnTo: returnTo || '/',
         },
         getOAuthJwtSecret(),
         { expiresIn: '15m' }
@@ -815,10 +949,162 @@ export const handleKakaoLoginCallback = async ({ code, state, clientIp = null } 
 
     return {
         status: 'NEEDS_SIGNUP',
-        provider: 'KAKAO',
+        provider,
         email: email || null,
         signupToken,
+        returnTo: returnTo || '/',
+    };
+};
+
+export const createKakaoAuthorizeUrl = ({ mode = 'login', returnTo = '/', origin = null } = {}) => {
+    const normalizedMode = String(mode || '').toLowerCase().trim() === 'link' ? 'link' : 'login';
+    const safeReturnTo = normalizedMode === 'link' ? '/member/mypage?tab=settings' : sanitizeReturnTo(returnTo);
+    const { redirectUri } = getKakaoConfig({ origin });
+
+    const state = createSignedOAuthState({
+        purpose: 'KAKAO_OAUTH_STATE',
+        mode: normalizedMode,
+        returnTo: safeReturnTo,
+        redirectUri,
+    });
+
+    const { authorizeUrl } = buildKakaoAuthorizeUrl({
+        state,
+        forceLogin: normalizedMode === 'link',
+        origin,
+    });
+
+    return {
+        authorizeUrl,
+        redirectUri,
+        mode: normalizedMode,
+    };
+};
+
+export const verifyKakaoOAuthState = (state, expectedMode = null) =>
+    verifySignedOAuthState(state, { purpose: 'KAKAO_OAUTH_STATE', expectedMode, label: '카카오' });
+
+export const handleKakaoLoginCallback = async ({ code, state, clientIp = null } = {}) => {
+    const stateData = verifyKakaoOAuthState(state, 'login');
+    const { providerUid, email } = await exchangeKakaoCodeForProfile(code, stateData.redirectUri);
+    return await resolveSocialCallbackOutcome({
+        provider: 'KAKAO',
+        providerUid,
+        email,
         returnTo: stateData.returnTo || '/',
+        clientIp,
+    });
+};
+
+export const createNaverAuthorizeUrl = ({ mode = 'login', returnTo = '/', origin = null } = {}) => {
+    const normalizedMode = String(mode || '').toLowerCase().trim() === 'link' ? 'link' : 'login';
+    const safeReturnTo = normalizedMode === 'link' ? '/member/mypage?tab=settings' : sanitizeReturnTo(returnTo);
+    const { redirectUri } = getNaverConfig({ origin });
+
+    const state = createSignedOAuthState({
+        purpose: 'NAVER_OAUTH_STATE',
+        mode: normalizedMode,
+        returnTo: safeReturnTo,
+        redirectUri,
+    });
+
+    const { authorizeUrl } = buildNaverAuthorizeUrl({
+        state,
+        forceReauth: normalizedMode === 'link',
+        origin,
+    });
+
+    return {
+        authorizeUrl,
+        redirectUri,
+        mode: normalizedMode,
+    };
+};
+
+export const verifyNaverOAuthState = (state, expectedMode = null) =>
+    verifySignedOAuthState(state, { purpose: 'NAVER_OAUTH_STATE', expectedMode, label: '네이버' });
+
+export const handleNaverLoginCallback = async ({ code, state, clientIp = null } = {}) => {
+    const stateData = verifyNaverOAuthState(state, 'login');
+    const { providerUid, email } = await exchangeNaverCodeForProfile(code, state);
+    return await resolveSocialCallbackOutcome({
+        provider: 'NAVER',
+        providerUid,
+        email,
+        returnTo: stateData.returnTo || '/',
+        clientIp,
+    });
+};
+
+export const handleNaverLinkCallback = async ({ userId, code, state } = {}) => {
+    verifyNaverOAuthState(state, 'link');
+    const { providerUid, email } = await exchangeNaverCodeForProfile(code, state);
+    const identities = await linkSocialIdentity(userId, {
+        provider: 'NAVER',
+        providerUid,
+        providerEmail: email,
+    });
+    return {
+        success: true,
+        provider: 'NAVER',
+        providerEmail: email,
+        identities,
+    };
+};
+
+export const createGoogleAuthorizeUrl = ({ mode = 'login', returnTo = '/', origin = null } = {}) => {
+    const normalizedMode = String(mode || '').toLowerCase().trim() === 'link' ? 'link' : 'login';
+    const safeReturnTo = normalizedMode === 'link' ? '/member/mypage?tab=settings' : sanitizeReturnTo(returnTo);
+    const { redirectUri } = getGoogleConfig({ origin });
+
+    const state = createSignedOAuthState({
+        purpose: 'GOOGLE_OAUTH_STATE',
+        mode: normalizedMode,
+        returnTo: safeReturnTo,
+        redirectUri,
+    });
+
+    const { authorizeUrl } = buildGoogleAuthorizeUrl({
+        state,
+        forceAccountSelect: normalizedMode === 'link',
+        origin,
+    });
+
+    return {
+        authorizeUrl,
+        redirectUri,
+        mode: normalizedMode,
+    };
+};
+
+export const verifyGoogleOAuthState = (state, expectedMode = null) =>
+    verifySignedOAuthState(state, { purpose: 'GOOGLE_OAUTH_STATE', expectedMode, label: 'Google' });
+
+export const handleGoogleLoginCallback = async ({ code, state, clientIp = null } = {}) => {
+    const stateData = verifyGoogleOAuthState(state, 'login');
+    const { providerUid, email } = await exchangeGoogleCodeForProfile(code, stateData.redirectUri);
+    return await resolveSocialCallbackOutcome({
+        provider: 'GOOGLE',
+        providerUid,
+        email,
+        returnTo: stateData.returnTo || '/',
+        clientIp,
+    });
+};
+
+export const handleGoogleLinkCallback = async ({ userId, code, state } = {}) => {
+    const stateData = verifyGoogleOAuthState(state, 'link');
+    const { providerUid, email } = await exchangeGoogleCodeForProfile(code, stateData.redirectUri);
+    const identities = await linkSocialIdentity(userId, {
+        provider: 'GOOGLE',
+        providerUid,
+        providerEmail: email,
+    });
+    return {
+        success: true,
+        provider: 'GOOGLE',
+        providerEmail: email,
+        identities,
     };
 };
 

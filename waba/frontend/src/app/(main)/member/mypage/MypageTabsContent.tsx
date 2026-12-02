@@ -17,6 +17,7 @@ import {
 } from '@chakra-ui/react';
 import { LuBell, LuBookmark, LuCheck, LuChevronDown, LuChevronRight, LuEllipsis, LuExternalLink, LuFileText, LuFolder, LuLogOut, LuMonitor, LuMoon, LuPencil, LuPlus, LuShieldCheck, LuSparkles, LuSun, LuTrash2 } from 'react-icons/lu';
 import { toaster } from '@/components/ui/toaster';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Pet } from '@/interface';
 import UserAvatar from '../../common/UserAvatar';
@@ -1413,49 +1414,49 @@ export function MypageSettingsTab({
                 </Box>
 
                 <VStack align="stretch" gap={0}>
-                    <Flex
-                        as="button"
-                        align="center"
-                        justify="space-between"
-                        px={3}
-                        py={3}
-                        borderRadius="12px"
-                        _hover={{ bg: 'var(--waba-surface)' }}
-                        transition="background 0.15s ease"
-                        cursor="pointer"
-                        onClick={() => toaster.create({ title: '이용약관 페이지는 준비 중입니다.', type: 'info' })}
-                    >
-                        <HStack gap={2.5} color="var(--waba-ink)">
-                            <LuFileText size={16} />
-                            <Text fontSize="13.5px" fontWeight="600">
-                                이용약관
-                            </Text>
-                        </HStack>
-                        <LuChevronRight size={16} color="var(--waba-ink-3)" />
-                    </Flex>
+                    <Link href="/terms">
+                        <Flex
+                            align="center"
+                            justify="space-between"
+                            px={3}
+                            py={3}
+                            borderRadius="12px"
+                            _hover={{ bg: 'var(--waba-surface)' }}
+                            transition="background 0.15s ease"
+                            cursor="pointer"
+                        >
+                            <HStack gap={2.5} color="var(--waba-ink)">
+                                <LuFileText size={16} />
+                                <Text fontSize="13.5px" fontWeight="600">
+                                    이용약관
+                                </Text>
+                            </HStack>
+                            <LuChevronRight size={16} color="var(--waba-ink-3)" />
+                        </Flex>
+                    </Link>
 
                     <Box h="1px" bg="var(--waba-line)" mx={2} />
 
-                    <Flex
-                        as="button"
-                        align="center"
-                        justify="space-between"
-                        px={3}
-                        py={3}
-                        borderRadius="12px"
-                        _hover={{ bg: 'var(--waba-surface)' }}
-                        transition="background 0.15s ease"
-                        cursor="pointer"
-                        onClick={() => toaster.create({ title: '개인정보처리방침 페이지는 준비 중입니다.', type: 'info' })}
-                    >
-                        <HStack gap={2.5} color="var(--waba-ink)">
-                            <LuShieldCheck size={16} />
-                            <Text fontSize="13.5px" fontWeight="600">
-                                개인정보처리방침
-                            </Text>
-                        </HStack>
-                        <LuChevronRight size={16} color="var(--waba-ink-3)" />
-                    </Flex>
+                    <Link href="/privacy">
+                        <Flex
+                            align="center"
+                            justify="space-between"
+                            px={3}
+                            py={3}
+                            borderRadius="12px"
+                            _hover={{ bg: 'var(--waba-surface)' }}
+                            transition="background 0.15s ease"
+                            cursor="pointer"
+                        >
+                            <HStack gap={2.5} color="var(--waba-ink)">
+                                <LuShieldCheck size={16} />
+                                <Text fontSize="13.5px" fontWeight="600">
+                                    개인정보처리방침
+                                </Text>
+                            </HStack>
+                            <LuChevronRight size={16} color="var(--waba-ink-3)" />
+                        </Flex>
+                    </Link>
                 </VStack>
             </Box>
 

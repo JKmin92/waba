@@ -10,10 +10,14 @@ import OtpCodeInput, { OtpInputStatus } from "../../common/OtpCodeInput"
 import PasswordStrengthInput from "../../common/PasswordStrengthInput"
 import { evaluatePasswordStrength } from "@/utils/passwordPolicy"
 import { startKakaoOAuth } from "@/utils/kakaoAuth"
+import { startNaverOAuth } from "@/utils/naverAuth"
+import { startGoogleOAuth } from "@/utils/googleAuth"
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// Apple Developer 등록 및 HTTPS 도메인 적용 후 true로 전환
+const SHOW_APPLE_LOGIN = false;
 
-export default function JoinClient({ setModalType, setOpen }: { setModalType: (modalType: 'login' | 'join') => void, setOpen: (open: boolean) => void }) {
+export default function JoinClient({ setModalType, setOpen }: { setModalType: (modalType: 'login' | 'join' | 'resetPassword') => void, setOpen: (open: boolean) => void }) {
     const [email, setEmail] = useState("")
     const [otpSent, setOtpSent] = useState(false)
     const [otpSending, setOtpSending] = useState(false)
@@ -30,6 +34,8 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
     const [nickname, setNickname] = useState("")
     const [checkedNickname, setCheckedNickname] = useState(false);
     const [isKakaoLoading, setIsKakaoLoading] = useState(false);
+    const [isNaverLoading, setIsNaverLoading] = useState(false);
+    const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
     const handleKakaoJoin = async () => {
         if (isKakaoLoading) return;
@@ -41,6 +47,32 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
             const msg = e.response?.data?.message || e.message || '카카오 로그인을 시작하지 못했습니다.';
             toaster.create({ title: msg, type: 'error' });
             setIsKakaoLoading(false);
+        }
+    };
+
+    const handleNaverJoin = async () => {
+        if (isNaverLoading) return;
+        setIsNaverLoading(true);
+        try {
+            const returnTo = typeof window !== 'undefined' ? window.location.pathname : '/';
+            await startNaverOAuth('login', returnTo);
+        } catch (e: any) {
+            const msg = e.response?.data?.message || e.message || '네이버 로그인을 시작하지 못했습니다.';
+            toaster.create({ title: msg, type: 'error' });
+            setIsNaverLoading(false);
+        }
+    };
+
+    const handleGoogleJoin = async () => {
+        if (isGoogleLoading) return;
+        setIsGoogleLoading(true);
+        try {
+            const returnTo = typeof window !== 'undefined' ? window.location.pathname : '/';
+            await startGoogleOAuth('login', returnTo);
+        } catch (e: any) {
+            const msg = e.response?.data?.message || e.message || 'Google 로그인을 시작하지 못했습니다.';
+            toaster.create({ title: msg, type: 'error' });
+            setIsGoogleLoading(false);
         }
     };
 
@@ -282,6 +314,7 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
                             카카오로 시작하기
                         </Button>
                         <Button
+                            type="button"
                             flex="1"
                             h="48px"
                             rounded="full"
@@ -290,6 +323,8 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
                             fontSize="13px"
                             fontWeight="700"
                             boxShadow="xs"
+                            loading={isNaverLoading}
+                            onClick={handleNaverJoin}
                         >
                             <Image src="/image/member/login/naver.svg" w="3.5" h="3.5" />
                             네이버로 시작하기
@@ -298,6 +333,7 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
                     {/* Naver & Apple Grid */}
                     <HStack gap={2.5}>
                         <Button
+                            type="button"
                             flex="1"
                             h="48px"
                             rounded="full"
@@ -308,25 +344,29 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
                             fontSize="13px"
                             fontWeight="700"
                             boxShadow="xs"
+                            loading={isGoogleLoading}
+                            onClick={handleGoogleJoin}
                         >
                             <Image src="/image/member/login/google.svg" w="3.5" h="3.5" />
-                            google로 시작하기
+                            Google로 시작하기
                         </Button>
-                        <Button
-                            flex="1"
-                            h="48px"
-                            rounded="full"
-                            bg="#FFFFFF"
-                            color="#141416"
-                            border="1px solid"
-                            borderColor="var(--waba-line)"
-                            fontSize="13px"
-                            fontWeight="700"
-                            boxShadow="xs"
-                        >
-                            <Image src="/image/member/login/apple.svg" w="3.5" h="3.5" />
-                            Apple로 시작하기
-                        </Button>
+                        {SHOW_APPLE_LOGIN && (
+                            <Button
+                                flex="1"
+                                h="48px"
+                                rounded="full"
+                                bg="#FFFFFF"
+                                color="#141416"
+                                border="1px solid"
+                                borderColor="var(--waba-line)"
+                                fontSize="13px"
+                                fontWeight="700"
+                                boxShadow="xs"
+                            >
+                                <Image src="/image/member/login/apple.svg" w="3.5" h="3.5" />
+                                Apple로 시작하기
+                            </Button>
+                        )}
                     </HStack>
                 </VStack>
 
@@ -574,7 +614,7 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
                                 </label>
                             </Flex>
 
-                            <Flex justify="space-between" align="center">
+                            <Flex justify="space-between" align="center" gap={2}>
                                 <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
                                     <input
                                         type="checkbox"
@@ -585,7 +625,25 @@ export default function JoinClient({ setModalType, setOpen }: { setModalType: (m
                                     />
                                     <span><Span color="var(--waba-purple-text)" fontWeight="700">[필수]</Span> 서비스 이용약관 및 개인정보 처리방침 동의</span>
                                 </label>
-                                <Text as="span" textDecoration="underline" fontSize="11px" color="var(--waba-ink-3)" cursor="pointer" _hover={{ color: "var(--waba-ink)" }}>보기</Text>
+                                <HStack gap={2} flexShrink={0} fontSize="11px" color="var(--waba-ink-3)">
+                                    <a
+                                        href="/terms"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        style={{ textDecoration: "underline", color: "inherit" }}
+                                    >
+                                        약관
+                                    </a>
+                                    <Span opacity={0.5}>·</Span>
+                                    <a
+                                        href="/privacy"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        style={{ textDecoration: "underline", color: "inherit" }}
+                                    >
+                                        개인정보
+                                    </a>
+                                </HStack>
                             </Flex>
 
                             <Flex justify="space-between" align="center">

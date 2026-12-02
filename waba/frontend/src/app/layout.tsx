@@ -1,9 +1,49 @@
 import type { Metadata } from 'next';
 import { Providers } from './providers';
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://wabalog.com';
+const SITE_TITLE = 'WABALOG — 반려동물 커뮤니티 & 케어 로그';
+const SITE_DESCRIPTION =
+  '반려동물과 함께하는 감각적인 커뮤니티, AI 건강·케어 수첩, 나만의 반려동물 포토카드 플랫폼 와바로그(WABALOG)';
+
 export const metadata: Metadata = {
-  title: 'WABALOG (by WABAMI) — 펫 라이프스타일 룩북 & 케어 로그',
-  description: '반려동물과 함께하는 감각적인 공간 룩북, 검증된 케어 지식 라운지, 리워드 체험단 플랫폼',
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: SITE_TITLE,
+    template: '%s',
+  },
+  description: SITE_DESCRIPTION,
+  icons: {
+    icon: [
+      { url: '/image/brand/wabalog-icon.svg', type: 'image/svg+xml' },
+      { url: '/image/brand/wabalog-icon-square.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [
+      { url: '/image/brand/wabalog-icon-square.png', sizes: '512x512', type: 'image/png' },
+    ],
+  },
+  openGraph: {
+    type: 'website',
+    locale: 'ko_KR',
+    url: '/',
+    siteName: 'WABALOG',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [
+      {
+        url: '/image/brand/wabalog-og.png',
+        width: 1200,
+        height: 630,
+        alt: SITE_TITLE,
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: ['/image/brand/wabalog-og.png'],
+  },
 };
 
 export default function RootLayout({

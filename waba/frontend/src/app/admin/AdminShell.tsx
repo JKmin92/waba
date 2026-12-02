@@ -11,6 +11,7 @@ import {
     Flex,
     HStack,
     IconButton,
+    Image,
     Input,
     Portal,
     Spinner,
@@ -195,8 +196,9 @@ export default function AdminShell({ children }: AdminShellProps) {
                     <VStack align="stretch" gap={5}>
                         <HStack justify="space-between" align="center">
                             <HStack gap={2}>
+                                <Image src="/image/brand/wabalog-icon.svg" alt="WABALOG" boxSize="24px" flexShrink={0} />
                                 <Text fontSize="22px" fontWeight="900" letterSpacing="-0.04em" color="var(--waba-ink)">
-                                    WABALOG.
+                                    WABALOG
                                 </Text>
                                 <Box
                                     bg="var(--waba-purple-soft)"
@@ -376,8 +378,9 @@ export default function AdminShell({ children }: AdminShellProps) {
                 <Flex align="center" justify="space-between" px={2} mb={6}>
                     <Link href="/admin" onClick={() => setMobileMenuOpen(false)}>
                         <HStack gap={2}>
-                            <Text fontSize="20px" fontWeight="900" letterSpacing="-0.04em" color="var(--waba-ink)">
-                                WABALOG.
+                            <Image src="/image/brand/wabalog-icon.svg" alt="WABALOG" boxSize="22px" flexShrink={0} />
+                            <Text fontSize="19px" fontWeight="900" letterSpacing="-0.04em" color="var(--waba-ink)">
+                                WABALOG
                             </Text>
                             <Box
                                 bg="var(--waba-purple-soft)"
@@ -588,8 +591,9 @@ export default function AdminShell({ children }: AdminShellProps) {
             >
                 <Link href="/admin">
                     <HStack gap={2}>
+                        <Image src="/image/brand/wabalog-icon.svg" alt="WABALOG" boxSize="20px" flexShrink={0} />
                         <Text fontSize="18px" fontWeight="900" letterSpacing="-0.04em" color="var(--waba-ink)">
-                            WABALOG.
+                            WABALOG
                         </Text>
                         <Box
                             bg="var(--waba-purple-soft)"

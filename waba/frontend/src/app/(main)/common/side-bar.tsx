@@ -9,6 +9,7 @@ import {
     Flex,
     HStack,
     IconButton,
+    Image,
     Menu,
     Portal,
     Separator,
@@ -356,26 +357,35 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
                     onMouseLeave={() => setIsSidebarHovered(false)}
                 >
                     <Box>
-                        {/* Logo WABALOG. */}
+                        {/* Logo WABALOG */}
                         <Flex align="center" justify="space-between" h="32px" gap={2}>
                             <HStack
-                                gap="4px"
-                                px="10px"
+                                gap="8px"
+                                px={isVisuallyExpanded ? '8px' : '0px'}
+                                w={isVisuallyExpanded ? 'auto' : '100%'}
+                                justify={isVisuallyExpanded ? 'flex-start' : 'center'}
                                 h="32px"
                                 cursor="pointer"
                                 overflow="hidden"
                                 whiteSpace="nowrap"
                                 onClick={() => handleNavClick('/')}
                             >
-                                <Text
-                                    fontSize="20px"
-                                    fontWeight="800"
-                                    letterSpacing="-0.04em"
-                                    color="var(--waba-ink)"
-                                >
-                                    {isVisuallyExpanded ? 'WABALOG' : 'W'}
-                                </Text>
-                                <Box w="7px" h="7px" borderRadius="full" bg="#6338A9" flexShrink={0} />
+                                <Image
+                                    src="/image/brand/wabalog-icon.svg"
+                                    alt="WABALOG"
+                                    boxSize={isVisuallyExpanded ? '26px' : '28px'}
+                                    flexShrink={0}
+                                />
+                                {isVisuallyExpanded && (
+                                    <Text
+                                        fontSize="19px"
+                                        fontWeight="800"
+                                        letterSpacing="-0.04em"
+                                        color="var(--waba-ink)"
+                                    >
+                                        WABALOG
+                                    </Text>
+                                )}
                             </HStack>
 
                             {isVisuallyExpanded && (
@@ -592,11 +602,11 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
                 w="100%"
                 minW={0}
             >
-                <HStack gap="6px" cursor="pointer" onClick={() => handleNavClick('/')} flexShrink={0}>
-                    <Text fontSize="19px" fontWeight="800" letterSpacing="-0.04em" color="var(--waba-ink)">
+                <HStack gap="8px" cursor="pointer" onClick={() => handleNavClick('/')} flexShrink={0}>
+                    <Image src="/image/brand/wabalog-icon.svg" alt="WABALOG" boxSize="24px" flexShrink={0} />
+                    <Text fontSize="18px" fontWeight="800" letterSpacing="-0.04em" color="var(--waba-ink)">
                         WABALOG
                     </Text>
-                    <Box w="6px" h="6px" borderRadius="full" bg="#6338A9" />
                 </HStack>
 
                 <HStack gap={1.5} flexShrink={0}>
@@ -832,11 +842,11 @@ export default function SideBarShell({ children }: { children: React.ReactNode }
                     <Dialog.Positioner p={4}>
                         <Dialog.Content borderRadius="24px" p={5} maxW="340px" bg="var(--waba-card)" color="var(--waba-ink)">
                             <Flex justify="space-between" align="center" mb={4}>
-                                <HStack gap="6px">
-                                    <Text fontSize="19px" fontWeight="800" letterSpacing="-0.04em">
+                                <HStack gap="8px">
+                                    <Image src="/image/brand/wabalog-icon.svg" alt="WABALOG" boxSize="24px" flexShrink={0} />
+                                    <Text fontSize="18px" fontWeight="800" letterSpacing="-0.04em">
                                         WABALOG
                                     </Text>
-                                    <Box w="6px" h="6px" borderRadius="full" bg="#6338A9" />
                                 </HStack>
                                 <Dialog.CloseTrigger asChild>
                                     <CloseButton size="sm" borderRadius="full" color="var(--waba-ink)" _hover={{ bg: 'var(--waba-line)' }} />
